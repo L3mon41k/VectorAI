@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -123,7 +125,6 @@ private fun VectorAIApp() {
 
     Box(modifier = Modifier.fillMaxSize().background(Black)) {
         AnimatedGeometryBackground()
-        FrostedTopOverlay()
 
         if (userName.isBlank()) {
             NameSetupScreen(
@@ -146,48 +147,6 @@ private fun VectorAIApp() {
             )
         }
 
-    }
-}
-
-@Composable
-private fun FrostedTopOverlay() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(112.dp)
-    ) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .blur(26.dp)
-        ) {
-            drawCircle(
-                color = Red.copy(alpha = 0.22f),
-                radius = size.width * 0.28f,
-                center = androidx.compose.ui.geometry.Offset(size.width * 0.12f, size.height * 0.18f)
-            )
-            drawCircle(
-                color = Color(0xFF777777).copy(alpha = 0.20f),
-                radius = size.width * 0.34f,
-                center = androidx.compose.ui.geometry.Offset(size.width * 0.78f, size.height * 0.05f)
-            )
-            drawCircle(
-                color = Red.copy(alpha = 0.10f),
-                radius = size.width * 0.20f,
-                center = androidx.compose.ui.geometry.Offset(size.width * 0.52f, size.height * 0.30f)
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color(0xB8000000),
-                        0.55f to Color(0x70000000),
-                        1f to Color.Transparent
-                    )
-                )
-        )
     }
 }
 
@@ -318,6 +277,12 @@ private fun ChatScreen(
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     val greeting = greetingForCurrentTime()
+    val messageListState = rememberLazyListState()
+    val topGlassAlpha by animateFloatAsState(
+        targetValue = if (messageListState.firstVisibleItemIndex > 0 || messageListState.firstVisibleItemScrollOffset > 0) 0.82f else 0f,
+        animationSpec = tween(220),
+        label = "topGlassAlpha"
+    )
 
     Column(
         modifier = Modifier.fillMaxSize()
@@ -325,16 +290,38 @@ private fun ChatScreen(
             .imePadding()
             .padding(horizontal = 18.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 20.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Canvas(
-                modifier = Modifier.size(44.dp).clickable(onClick = onMenu)
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier.matchParentSize().background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = topGlassAlpha),
+                        0.72f to Color.Black.copy(alpha = topGlassAlpha * 0.62f),
+                        1f to Color.Transparent
+                    )
+                )
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                val lineColor = SoftWhite
-                drawLine(lineColor, androidx.compose.ui.geometry.Offset(3f, size.height * 0.34f), androidx.compose.ui.geometry.Offset(size.width - 3f, size.height * 0.34f), strokeWidth = 2.2f)
-                drawLine(lineColor, androidx.compose.ui.geometry.Offset(3f, size.height * 0.68f), androidx.compose.ui.geometry.Offset(size.width - 3f, size.height * 0.68f), strokeWidth = 2.2f)
+                Canvas(
+                    modifier = Modifier.size(46.dp).clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.07f))
+                        .clickable(onClick = onMenu)
+                ) {
+                    drawCircle(color = Color.White.copy(alpha = 0.22f), style = Stroke(width = 1.2.dp.toPx()))
+                    val left = size.width * 0.29f
+                    val right = size.width * 0.71f
+                    for (fraction in listOf(0.36f, 0.50f, 0.64f)) {
+                        drawLine(
+                            color = SoftWhite,
+                            start = androidx.compose.ui.geometry.Offset(left, size.height * fraction),
+                            end = androidx.compose.ui.geometry.Offset(right, size.height * fraction),
+                            strokeWidth = 2.dp.toPx(),
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round
+                        )
+                    }
+                }
             }
         }
 
@@ -362,6 +349,7 @@ private fun ChatScreen(
             }
         } else {
             LazyColumn(
+                state = messageListState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 reverseLayout = false
