@@ -620,7 +620,7 @@ private fun GenerationIndicator() {
                         start = center,
                         end = androidx.compose.ui.geometry.Offset(center.x, center.y - length),
                         strokeWidth = 2.4.dp.toPx(),
-                        cap = androidx.compose.ui.graphics.StrokeCap.Round
+                        cap = androidx.compose.ui.graphics.StrokeCap.Butt
                     )
                 }
             }
