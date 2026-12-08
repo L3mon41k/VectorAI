@@ -1,0 +1,339 @@
+{
+  "version": 1,
+  "language": "en",
+  "description": "English offline reference library for VectorAI. Relevant excerpts are supplied to Gemini as supporting context.",
+  "entries": [
+    {
+      "id": "earth-science",
+      "category": "Earth science and geology",
+      "keywords": [
+        "geology",
+        "earth",
+        "rocks",
+        "minerals",
+        "tectonic plates",
+        "volcano",
+        "earthquake",
+        "fossil",
+        "地球",
+        "geography",
+        "crust",
+        "mantle",
+        "core"
+      ],
+      "content": "EARTH SCIENCE. Earth has a layered structure: a thin crust, a mostly solid mantle that can flow slowly over geological time, a liquid outer core and a solid inner core. Plate tectonics describes the movement of large lithospheric plates; their interactions help explain mountain building, earthquakes, volcanoes and ocean-basin formation. Igneous rocks form from cooled magma or lava, sedimentary rocks from deposited material, and metamorphic rocks when existing rocks are changed by heat, pressure or fluids. Fossils preserve evidence of past life and environments."
+    },
+    {
+      "id": "oceans",
+      "category": "Oceans and marine science",
+      "keywords": [
+        "ocean",
+        "sea",
+        "marine",
+        "coral reef",
+        "tide",
+        "current",
+        "deep sea",
+        "salinity",
+        "plankton",
+        "oceanography"
+      ],
+      "content": "OCEAN SCIENCE. The ocean covers about 71% of Earth's surface and is commonly divided into five named oceans. Seawater contains dissolved salts, with average salinity near 35 parts per thousand. Tides are mainly caused by the gravitational effects of the Moon and Sun. Surface currents are driven largely by winds and modified by Earth's rotation and continents; deep circulation is influenced by temperature and salinity. Phytoplankton perform photosynthesis and form the base of many marine food webs. Coral reefs are diverse ecosystems that are sensitive to warming, pollution and ocean acidification."
+    },
+    {
+      "id": "weather",
+      "category": "Weather and climate",
+      "keywords": [
+        "weather",
+        "climate",
+        "cloud",
+        "rain",
+        "snow",
+        "storm",
+        "wind",
+        "humidity",
+        "pressure",
+        "forecast",
+        "greenhouse effect"
+      ],
+      "content": "WEATHER AND CLIMATE. Weather describes short-term atmospheric conditions; climate describes statistical patterns over longer periods, commonly assessed over 30-year periods. The water cycle moves water through evaporation, condensation, precipitation, infiltration and runoff. Air pressure, humidity, temperature and wind help determine weather. The natural greenhouse effect keeps Earth warmer than it would otherwise be; human emissions of greenhouse gases are strengthening this effect and causing global warming. A weather forecast is a model-based estimate, not a guarantee."
+    },
+    {
+      "id": "animals",
+      "category": "Animal biology and zoology",
+      "keywords": [
+        "animal",
+        "mammal",
+        "bird",
+        "reptile",
+        "amphibian",
+        "fish",
+        "insect",
+        "species",
+        "habitat",
+        "migration",
+        "adaptation",
+        "zoology"
+      ],
+      "content": "ANIMAL BIOLOGY. Animals are multicellular organisms that obtain energy by consuming organic matter. Major groups include invertebrates and vertebrates; vertebrates include fish, amphibians, reptiles, birds and mammals. Adaptations are inherited traits that can improve survival or reproduction in a particular environment. Migration is seasonal movement between regions, often linked to food, breeding or climate. A habitat provides the resources and conditions an organism needs. Scientific classification groups organisms by shared evolutionary ancestry."
+    },
+    {
+      "id": "plants",
+      "category": "Botany and plant science",
+      "keywords": [
+        "plant",
+        "botany",
+        "tree",
+        "flower",
+        "root",
+        "leaf",
+        "seed",
+        "pollination",
+        "transpiration",
+        "chlorophyll"
+      ],
+      "content": "BOTANY. Plants are photosynthetic organisms with cell walls, and most land plants contain chlorophyll in chloroplasts. Roots absorb water and minerals and anchor the plant; stems support leaves and transport materials; leaves are major sites of photosynthesis and gas exchange. Pollination transfers pollen to a receptive part of a flower, enabling fertilization in seed plants. Seeds contain an embryo and stored resources. Transpiration is water loss from plant surfaces, especially leaves, and helps drive water movement through many plants."
+    },
+    {
+      "id": "human-body",
+      "category": "Human body and physiology",
+      "keywords": [
+        "human body",
+        "organ",
+        "heart",
+        "brain",
+        "lung",
+        "blood",
+        "digestive",
+        "nervous system",
+        "immune system",
+        "physiology",
+        "anatomy"
+      ],
+      "content": "HUMAN BIOLOGY. The human body is organized into cells, tissues, organs and organ systems. The circulatory system transports oxygen, nutrients, hormones and waste products; the respiratory system exchanges oxygen and carbon dioxide; the digestive system breaks food into absorbable molecules. The nervous and endocrine systems coordinate body functions. The immune system helps recognize and respond to pathogens. Homeostasis is the regulation of internal conditions within ranges compatible with normal function. This is general educational information, not personal medical advice."
+    },
+    {
+      "id": "computer-science",
+      "category": "Computer science",
+      "keywords": [
+        "computer",
+        "algorithm",
+        "data structure",
+        "binary",
+        "operating system",
+        "database",
+        "network",
+        "compiler",
+        "programming language",
+        "software"
+      ],
+      "content": "COMPUTER SCIENCE. A computer represents information using bits, each of which has a value of 0 or 1. Algorithms are finite, well-defined procedures for solving problems. Data structures organize information for efficient access and modification; examples include arrays, linked lists, trees, hash tables and graphs. An operating system manages hardware resources and provides services to applications. Databases store structured or semi-structured information and support queries. A network enables devices to exchange data using agreed protocols."
+    },
+    {
+      "id": "internet",
+      "category": "Internet and networking",
+      "keywords": [
+        "internet",
+        "network",
+        "tcp",
+        "ip",
+        "dns",
+        "http",
+        "https",
+        "router",
+        "wifi",
+        "ethernet",
+        "packet",
+        "server",
+        "client"
+      ],
+      "content": "INTERNET AND NETWORKING. The Internet is a network of interconnected networks that communicate using the TCP/IP protocol suite. IP addresses identify network interfaces for routing; DNS translates domain names into records such as IP addresses. TCP provides ordered, reliable byte-stream delivery, while UDP provides datagrams without the same delivery guarantees. HTTP is an application protocol used for web communication; HTTPS protects HTTP traffic with TLS. Wi-Fi connects devices wirelessly to a local network, while a router forwards traffic between networks."
+    },
+    {
+      "id": "cybersecurity",
+      "category": "Cybersecurity fundamentals",
+      "keywords": [
+        "cybersecurity",
+        "security",
+        "password",
+        "phishing",
+        "malware",
+        "encryption",
+        "authentication",
+        "two factor",
+        "backup",
+        "privacy"
+      ],
+      "content": "CYBERSECURITY. Security aims to protect confidentiality, integrity and availability of information. Use unique, long passwords or passphrases and store them in a reputable password manager. Multi-factor authentication adds a second proof of identity. Phishing messages try to trick people into revealing information or opening unsafe links; verify requests through a separate trusted channel. Keep software updated, maintain backups and limit app permissions. Encryption protects data by making it unreadable without the appropriate key."
+    },
+    {
+      "id": "electronics",
+      "category": "Electronics and circuits",
+      "keywords": [
+        "electronics",
+        "circuit",
+        "voltage",
+        "current",
+        "resistance",
+        "capacitor",
+        "transistor",
+        "diode",
+        "semiconductor",
+        "ohm"
+      ],
+      "content": "ELECTRONICS. Electric current is the rate of flow of electric charge, measured in amperes. Voltage is electric potential difference, measured in volts; resistance is measured in ohms. For an ohmic component under suitable conditions, Ohm's law is V = I × R. Resistors limit current, capacitors store energy in an electric field, diodes conduct preferentially in one direction, and transistors can act as switches or amplifiers. Circuit diagrams use standardized symbols to represent components and connections."
+    },
+    {
+      "id": "robotics",
+      "category": "Robotics and automation",
+      "keywords": [
+        "robot",
+        "robotics",
+        "sensor",
+        "actuator",
+        "motor",
+        "automation",
+        "control system",
+        "feedback",
+        "kinematics"
+      ],
+      "content": "ROBOTICS. A robot is a programmable machine that senses or receives information about its environment and acts on it. Sensors measure quantities such as distance, light, position or temperature. Actuators create motion or other physical effects; examples include electric motors and servos. A control system compares desired behavior with measured behavior and adjusts its outputs. Feedback can improve accuracy and stability. Robot kinematics studies relationships between joint movement and the position or orientation of robot parts."
+    },
+    {
+      "id": "engineering",
+      "category": "Engineering principles",
+      "keywords": [
+        "engineering",
+        "design",
+        "prototype",
+        "mechanics",
+        "structure",
+        "load",
+        "stress",
+        "material",
+        "efficiency",
+        "safety factor"
+      ],
+      "content": "ENGINEERING. Engineering applies scientific and mathematical knowledge to design solutions under constraints such as safety, cost, reliability and sustainability. A typical process includes defining a need, researching, generating concepts, building prototypes, testing and iterating. Stress describes internal force per unit area; strain describes relative deformation. Engineers use models and safety factors because real materials, loads and operating conditions vary. A prototype is a testable early version, not necessarily a finished product."
+    },
+    {
+      "id": "economics",
+      "category": "Economics basics",
+      "keywords": [
+        "economics",
+        "supply",
+        "demand",
+        "inflation",
+        "market",
+        "opportunity cost",
+        "trade",
+        "GDP",
+        "interest rate",
+        "budget"
+      ],
+      "content": "ECONOMICS. Economics studies how people and societies make choices when resources are limited. Opportunity cost is the value of the next-best alternative given up when making a choice. In a simplified competitive market, price helps coordinate supply and demand. Inflation is a sustained increase in the general price level, reducing the purchasing power of money. Gross domestic product (GDP) measures the value of final goods and services produced within an economy over a period. Economic indicators describe different aspects and should not be interpreted alone."
+    },
+    {
+      "id": "art",
+      "category": "Art and visual culture",
+      "keywords": [
+        "art",
+        "painting",
+        "sculpture",
+        "architecture",
+        "perspective",
+        "composition",
+        "color theory",
+        "museum",
+        "renaissance",
+        "modern art"
+      ],
+      "content": "ART AND VISUAL CULTURE. Visual art includes practices such as drawing, painting, sculpture, printmaking, photography and digital art. Composition concerns how visual elements are arranged; contrast, balance, rhythm, emphasis and scale can guide attention. Linear perspective is a method for representing depth on a flat surface using converging lines and vanishing points. Art movements develop in historical and cultural contexts, and labels such as Renaissance, Baroque, Impressionism and Modernism cover diverse artists and approaches."
+    },
+    {
+      "id": "music",
+      "category": "Music theory",
+      "keywords": [
+        "music",
+        "rhythm",
+        "melody",
+        "harmony",
+        "tempo",
+        "pitch",
+        "scale",
+        "chord",
+        "instrument",
+        "sound wave"
+      ],
+      "content": "MUSIC. Pitch describes how high or low a sound is perceived and is related to frequency. Rhythm organizes sounds and silences in time; tempo describes the pace of the beat. Melody is a sequence of pitches perceived as a coherent musical line. Harmony concerns simultaneous pitches and their relationships. A scale is an ordered collection of pitches, and a chord combines multiple notes. Timbre helps distinguish instruments even when they play the same pitch at similar loudness."
+    },
+    {
+      "id": "astronomy-extra",
+      "category": "Space exploration and cosmology",
+      "keywords": [
+        "space exploration",
+        "rocket",
+        "satellite",
+        "orbit",
+        "space station",
+        "telescope",
+        "exoplanet",
+        "black hole",
+        "cosmology",
+        "redshift"
+      ],
+      "content": "SPACE SCIENCE. A satellite is an object that orbits another object; artificial satellites support communication, navigation, weather monitoring and scientific research. Rockets produce thrust by expelling mass and can operate in the vacuum of space. The International Space Station is a crewed orbital research laboratory. Exoplanets are planets orbiting stars other than the Sun. Cosmology studies the universe on the largest scales; observations such as the expansion of the universe and the cosmic microwave background support the hot Big Bang model."
+    },
+    {
+      "id": "logic",
+      "category": "Logic and critical thinking",
+      "keywords": [
+        "logic",
+        "reasoning",
+        "argument",
+        "premise",
+        "conclusion",
+        "fallacy",
+        "evidence",
+        "correlation",
+        "causation",
+        "critical thinking"
+      ],
+      "content": "LOGIC AND CRITICAL THINKING. An argument consists of premises offered in support of a conclusion. A valid deductive argument is one where the conclusion follows from the premises; soundness additionally requires true premises. Correlation means two variables vary together, but it does not by itself establish causation. Common reasoning errors include hasty generalization, false dilemma and confusing anecdote with representative evidence. Check source quality, distinguish facts from interpretations and consider alternative explanations."
+    },
+    {
+      "id": "mathematics-extra",
+      "category": "Statistics and probability",
+      "keywords": [
+        "statistics",
+        "probability",
+        "mean",
+        "median",
+        "mode",
+        "variance",
+        "standard deviation",
+        "sample",
+        "population",
+        "distribution"
+      ],
+      "content": "STATISTICS. A population is the full group of interest; a sample is a subset used to learn about it. The mean is the arithmetic average, the median is the middle value after sorting, and the mode is the most frequent value. Range measures the difference between the maximum and minimum. Variance and standard deviation describe spread. Probability ranges from 0 to 1 and quantifies uncertainty under a defined model. A biased sample can produce misleading conclusions even when calculations are correct."
+    },
+    {
+      "id": "chemistry-extra",
+      "category": "Materials science",
+      "keywords": [
+        "materials science",
+        "metal",
+        "polymer",
+        "ceramic",
+        "alloy",
+        "composite",
+        "conductivity",
+        "corrosion",
+        "elasticity",
+        "material properties"
+      ],
+      "content": "MATERIALS SCIENCE. Materials are often grouped as metals, ceramics, polymers and composites, though real materials can combine characteristics. Properties include strength, hardness, toughness, elasticity, density, thermal conductivity and electrical conductivity. An alloy is a mixture containing a metal and one or more other elements, designed to change properties. Corrosion is the deterioration of a material through chemical or electrochemical reactions with its environment. Material selection balances performance, cost, manufacturability, durability and environmental impact."
+    }
+  ]
+}
