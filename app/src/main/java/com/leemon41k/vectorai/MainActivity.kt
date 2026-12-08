@@ -380,7 +380,7 @@ private fun MainNavigation(
                     Divider(color = Color.White.copy(alpha = 0.12f))
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        "Версия приложения 1.0.1-stable_release",
+                        localized("Версия приложения 1.0.3","Version 1.0.3"),
                         color = Color(0xFF777777),
                         fontSize = 12.sp,
                         modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp)
@@ -549,7 +549,7 @@ private fun ChatScreen(
 
         if (chatState.modelReady) {
             Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                Text("Запросы за час: ${chatState.requestsUsed}/50 · осталось ${chatState.requestsRemaining}", color = Muted, fontSize = 11.sp)
+                Text(if (UiLanguage == "en") "Requests this hour: ${chatState.requestsUsed}/50 · ${chatState.requestsRemaining} remaining" else "Запросы за час: ${chatState.requestsUsed}/50 · осталось ${chatState.requestsRemaining}", color = Muted, fontSize = 11.sp)
                 if (chatState.limitReached) {
                     Text(localized("Достигнут лимит запросов, попробуйте позже","Request limit reached. Please try again later."), color = Color(0xFFFF7777), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                 }
@@ -750,7 +750,7 @@ private fun SettingsScreen(
 
         SettingsSection(localized("Языки","Languages"), localized("Язык интерфейса и язык ответов","Interface language and response language")) {
             Text(localized("Язык приложения","App language"), color = SoftWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            SetupChoice("Русский", appLanguage == "ru") {
+            SetupChoice(localized("Русский","Russian"), appLanguage == "ru") {
                 appLanguage = "ru"
                 UiLanguage = "ru"
                 prefs.edit().putString("app_language", appLanguage).apply()
@@ -762,7 +762,7 @@ private fun SettingsScreen(
             }
             Spacer(Modifier.height(10.dp))
             Text(localized("Язык ответов Gemini","Gemini response language"), color = SoftWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            SetupChoice("Русский", responseLanguage == "ru") {
+            SetupChoice(localized("Русский","Russian"), responseLanguage == "ru") {
                 responseLanguage = "ru"
                 prefs.edit().putString("response_language", responseLanguage).apply()
             }
@@ -793,9 +793,9 @@ private fun SettingsScreen(
         }
 
         SettingsSection(localized("Локальные библиотеки","Offline libraries"), localized("Справочные материалы работают без отдельной загрузки","Reference materials are available without a separate download")) {
-            Text("Математика · программирование · природа · биология · физика · химия · география · страны и столицы · история · астрономия", color = SoftWhite, fontSize = 13.sp, lineHeight = 19.sp)
+            Text(localized("Математика · программирование · природа · биология · физика · химия · география · страны и столицы · история · астрономия","Math · programming · nature · biology · physics · chemistry · geography · countries and capitals · history · astronomy"), color = SoftWhite, fontSize = 13.sp, lineHeight = 19.sp)
             Spacer(Modifier.height(8.dp))
-            Text("Библиотеки дополняют ответы Gemini, но не заменяют интернет и не являются отдельной нейросетью.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+            Text(localized("Библиотеки дополняют ответы Gemini, но не заменяют интернет и не являются отдельной нейросетью.","The libraries supplement Gemini answers; they do not replace the internet or act as a separate AI model."), color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
         }
 
         SettingsSection(localized("Лимит запросов","Request limit"), localized("50 запросов в каждом часовом интервале","50 requests per hourly window")) {
@@ -805,8 +805,8 @@ private fun SettingsScreen(
         SettingsSection(localized("О приложении","About")) {
             Text("VectorAI", color = SoftWhite, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
-            Text("Версия 1.0.1-stable_release", color = Muted, fontSize = 13.sp)
-            Text("Gemini Cloud · офлайн-библиотеки · история чатов · режим @deep", color = Muted, fontSize = 12.sp)
+            Text(localized("Версия 1.0.3","Version 1.0.3"), color = Muted, fontSize = 13.sp)
+            Text(localized("Gemini Cloud · офлайн-библиотеки · история чатов · режим @deep","Gemini Cloud · offline libraries · chat history · @deep mode"), color = Muted, fontSize = 12.sp)
         }
         Spacer(Modifier.height(10.dp))
     }
