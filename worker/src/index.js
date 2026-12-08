@@ -1,4 +1,4 @@
-const MODEL = "gemini-2.5-flash";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const MAX_MESSAGES = 20;
 const MAX_MESSAGE_CHARS = 12000;
 const MAX_TOTAL_CHARS = 30000;
@@ -81,7 +81,7 @@ export default {
     let upstream;
     try {
       upstream = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${env.GEMINI_MODEL || DEFAULT_MODEL}:generateContent`,
         {
           method: "POST",
           headers: {
