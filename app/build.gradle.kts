@@ -12,8 +12,8 @@ android {
         applicationId = "com.leemon41k.vectorai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.0.3-bilingual_ui"
+        versionCode = 10
+        versionName = "1.0.4-voice_input"
     }
 
     signingConfigs {
