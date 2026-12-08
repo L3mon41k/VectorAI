@@ -53,6 +53,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun prepare() {
         refreshQuota()
         _state.update { it.copy(modelReady = true, isLoading = false, error = null) }
+        // Remove model artifacts left by older Qwen/LiteRT versions to reclaim storage.
+        viewModelScope.launch(Dispatchers.IO) {
+            listOf(
+                "vectorai-local-model.litertlm",
+                "vectorai-local-model.litertlm.part",
+                "vectorai-gemma3-1b-it-int4.litertlm"
+            ).forEach { name ->
+                java.io.File(getApplication<Application>().filesDir, name).delete()
+            }
+        }
     }
 
     fun send(text: String) {
