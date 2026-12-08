@@ -12,8 +12,8 @@ android {
         applicationId = "com.leemon41k.vectorai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.0.1-stable_release"
+        versionCode = 8
+        versionName = "1.0.2-bilingual_encyclopedias"
     }
 
     signingConfigs {
