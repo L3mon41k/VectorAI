@@ -80,11 +80,30 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import java.time.LocalTime
 
-private val Black = Color(0xFF000000)
-private val Panel = Color(0xFF101010)
-private val Red = Color(0xFFFF343B)
-private val SoftWhite = Color(0xFFEDEDED)
-private val Muted = Color(0xFF858585)
+private var Black by mutableStateOf(Color(0xFF000000))
+private var Panel by mutableStateOf(Color(0xFF101010))
+private var Red by mutableStateOf(Color(0xFFFF343B))
+private var SoftWhite by mutableStateOf(Color(0xFFEDEDED))
+private var Muted by mutableStateOf(Color(0xFF858585))
+
+private val accentOptions = listOf(
+    "Красный" to Color(0xFFFF343B),
+    "Синий" to Color(0xFF438BFF),
+    "Фиолетовый" to Color(0xFFAA75FF),
+    "Зелёный" to Color(0xFF36C98A),
+    "Оранжевый" to Color(0xFFFF9238),
+    "Голубой" to Color(0xFF39C8E8),
+    "Розовый" to Color(0xFFFF6FAE)
+)
+
+private fun applyPalette(theme: String, accent: String) {
+    val light = theme == "light"
+    Black = if (light) Color(0xFFF4F4F6) else Color(0xFF000000)
+    Panel = if (light) Color(0xFFFFFFFF) else Color(0xFF101010)
+    SoftWhite = if (light) Color(0xFF171719) else Color(0xFFEDEDED)
+    Muted = if (light) Color(0xFF68686E) else Color(0xFF858585)
+    Red = accentOptions.firstOrNull { it.first == accent }?.second ?: accentOptions.first().second
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -109,6 +128,16 @@ private fun VectorAIApp() {
     var userName by rememberSaveable {
         mutableStateOf(preferences.getString("user_name", "").orEmpty())
     }
+    var setupComplete by rememberSaveable {
+        mutableStateOf(preferences.getBoolean("setup_complete", false))
+    }
+    remember {
+        applyPalette(
+            preferences.getString("theme", "dark").orEmpty(),
+            preferences.getString("accent", "Красный").orEmpty()
+        )
+        true
+    }
     var currentPage by rememberSaveable { mutableStateOf("chat") }
     val chatViewModel: ChatViewModel = viewModel()
     val chatState by chatViewModel.state.collectAsState()
@@ -128,14 +157,22 @@ private fun VectorAIApp() {
     Box(modifier = Modifier.fillMaxSize().background(Black)) {
         AnimatedGeometryBackground()
 
-        if (userName.isBlank()) {
-            NameSetupScreen(
-                onContinue = { enteredName ->
+        if (!setupComplete) {
+            OnboardingScreen(
+                initialName = userName,
+                onComplete = { enteredName, theme, accent, appLanguage, responseLanguage ->
                     val cleaned = enteredName.trim()
-                    if (cleaned.isNotEmpty()) {
-                        preferences.edit().putString("user_name", cleaned).apply()
-                        userName = cleaned
-                    }
+                    preferences.edit()
+                        .putString("user_name", cleaned)
+                        .putString("theme", theme)
+                        .putString("accent", accent)
+                        .putString("app_language", appLanguage)
+                        .putString("response_language", responseLanguage)
+                        .putBoolean("setup_complete", true)
+                        .apply()
+                    userName = cleaned
+                    applyPalette(theme, accent)
+                    setupComplete = true
                 }
             )
         } else {
@@ -153,38 +190,118 @@ private fun VectorAIApp() {
 }
 
 @Composable
-private fun NameSetupScreen(onContinue: (String) -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
+private fun OnboardingScreen(
+    initialName: String,
+    onComplete: (String, String, String, String, String) -> Unit
+) {
+    var step by rememberSaveable { mutableStateOf(0) }
+    var name by rememberSaveable { mutableStateOf(initialName) }
+    var theme by rememberSaveable { mutableStateOf("dark") }
+    var accent by rememberSaveable { mutableStateOf("Красный") }
+    var appLanguage by rememberSaveable { mutableStateOf("ru") }
+    var responseLanguage by rememberSaveable { mutableStateOf("ru") }
+
+    val titles = listOf("Знакомство", "Тема оформления", "Цвет акцента", "Язык приложения", "Язык ответов")
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 30.dp),
         verticalArrangement = Arrangement.Center
     ) {
-        Text("VECTORAI", color = SoftWhite, fontSize = 13.sp, letterSpacing = 5.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(34.dp))
-        Text("Как к вам обращаться?", color = SoftWhite, fontSize = 29.sp, lineHeight = 35.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(12.dp))
-        Text("Это имя будет использоваться в приветствиях.", color = Muted, fontSize = 14.sp)
+        Text("VECTORAI", color = Red, fontSize = 13.sp, letterSpacing = 5.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(28.dp))
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            placeholder = { Text("Ваше имя", color = Muted) },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { onContinue(name) }),
-            colors = vectorFieldColors()
-        )
-        Spacer(Modifier.height(18.dp))
-        Button(
-            onClick = { onContinue(name) },
-            enabled = name.trim().isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Red, disabledContainerColor = Color(0xFF552326))
-        ) {
-            Text("Продолжить", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text("Настроим VectorAI", color = SoftWhite, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        Text("Шаг ${step + 1} из 5 · ${titles[step]}", color = Muted, fontSize = 13.sp)
+        Spacer(Modifier.height(28.dp))
+        when (step) {
+            0 -> {
+                Text("Как мне к вам обращаться?", color = SoftWhite, fontSize = 20.sp)
+                Spacer(Modifier.height(16.dp))
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("Ваше имя", color = Muted) },
+                    colors = vectorFieldColors()
+                )
+            }
+            1 -> {
+                Text("Выберите оформление", color = SoftWhite, fontSize = 20.sp)
+                Spacer(Modifier.height(16.dp))
+                listOf("dark" to "Тёмная тема", "light" to "Светлая тема").forEach { (value, label) ->
+                    SetupChoice(label, selected = theme == value, onClick = { theme = value })
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+            2 -> {
+                Text("Выберите цвет акцента", color = SoftWhite, fontSize = 20.sp)
+                Spacer(Modifier.height(16.dp))
+                accentOptions.forEach { (label, color) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            .background(if (accent == label) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+                            .clickable { accent = label }.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.size(20.dp).clip(CircleShape).background(color))
+                        Spacer(Modifier.width(12.dp))
+                        Text(label, color = SoftWhite, fontSize = 15.sp)
+                        Spacer(Modifier.weight(1f))
+                        if (accent == label) Text("✓", color = color, fontSize = 18.sp)
+                    }
+                }
+            }
+            3 -> {
+                Text("На каком языке будет интерфейс?", color = SoftWhite, fontSize = 20.sp)
+                Spacer(Modifier.height(16.dp))
+                SetupChoice("Русский", selected = appLanguage == "ru", onClick = { appLanguage = "ru" })
+                Spacer(Modifier.height(10.dp))
+                SetupChoice("English", selected = appLanguage == "en", onClick = { appLanguage = "en" })
+            }
+            4 -> {
+                Text("На каком языке отвечать?", color = SoftWhite, fontSize = 20.sp)
+                Spacer(Modifier.height(16.dp))
+                SetupChoice("Русский", selected = responseLanguage == "ru", onClick = { responseLanguage = "ru" })
+                Spacer(Modifier.height(10.dp))
+                SetupChoice("English", selected = responseLanguage == "en", onClick = { responseLanguage = "en" })
+                Spacer(Modifier.height(12.dp))
+                Text("Язык ответов можно будет изменить в настройках.", color = Muted, fontSize = 13.sp)
+            }
         }
+        Spacer(Modifier.height(30.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            if (step > 0) {
+                Button(
+                    onClick = { step-- },
+                    modifier = Modifier.weight(1f).height(50.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = SoftWhite)
+                ) { Text("Назад") }
+            }
+            Button(
+                onClick = {
+                    if (step < 4) step++ else onComplete(name, theme, accent, appLanguage, responseLanguage)
+                },
+                enabled = step != 0 || name.trim().isNotEmpty(),
+                modifier = Modifier.weight(1f).height(50.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Red)
+            ) { Text(if (step == 4) "Завершить" else "Продолжить") }
+        }
+    }
+}
+
+@Composable
+private fun SetupChoice(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(if (selected) Red.copy(alpha = 0.14f) else Panel)
+            .clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = SoftWhite, fontSize = 15.sp)
+        Spacer(Modifier.weight(1f))
+        if (selected) Text("✓", color = Red, fontSize = 18.sp, fontWeight = FontWeight.Bold)
     }
 }
 
