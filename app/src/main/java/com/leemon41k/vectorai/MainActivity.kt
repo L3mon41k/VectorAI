@@ -155,7 +155,6 @@ private fun FrostedTopOverlay() {
         modifier = Modifier
             .fillMaxWidth()
             .height(112.dp)
-            .align(Alignment.TopCenter)
     ) {
         Canvas(
             modifier = Modifier
