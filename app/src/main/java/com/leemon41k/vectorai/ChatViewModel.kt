@@ -107,9 +107,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     append(VECTORAI_SYSTEM_PROMPT)
                     append(
                         if (responseLanguage == "en") {
-                            "\\n\\nОтвечай пользователю на английском языке."
+                            "\n\nОтвечай пользователю на английском языке."
                         } else {
-                            "\\n\\nОтвечай пользователю на русском языке."
+                            "\n\nОтвечай пользователю на русском языке."
                         }
                     )
                     if (deepMode) {
