@@ -33,7 +33,7 @@ data class ChatUiState(
     val isBusy: Boolean = false,
     val error: String? = null,
     val requestsUsed: Int = 0,
-    val requestsRemaining: Int = 150,
+    val requestsRemaining: Int = 50,
     val limitReached: Boolean = false
 )
 
@@ -41,8 +41,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     companion object {
         // Replace this with the URL assigned to your deployed Cloudflare Worker.
         private const val API_URL = "https://vectorai-api.lemon09062010.workers.dev/chat"
-        private const val REQUEST_LIMIT = 150
-        private const val QUOTA_PREFS = "vectorai_request_quota"
+        private const val REQUEST_LIMIT = 50
+        private const val QUOTA_PREFS = "vectorai_request_quota_hourly"
         private const val HISTORY_PREFS = "vectorai_chat_history"
     }
 
@@ -133,7 +133,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _state.update { it.copy(isBusy = true, error = null) }
 
             try {
-                val knowledge = LocalKnowledgeBase.findRelevant(question)
+                val knowledge = LocalKnowledgeBase.findRelevant(getApplication<Application>(), question)
                 val modelInput = if (knowledge.isBlank()) question else
                     "Дополнительные сведения из локальной базы VectorAI. Используй их, если они относятся к вопросу; не выдумывай недостающие факты.\n$knowledge\n\nВопрос пользователя: $question"
 
@@ -224,8 +224,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val calendar = Calendar.getInstance()
         val year = calendar.get(Calendar.YEAR)
         val day = calendar.get(Calendar.DAY_OF_YEAR)
-        val periodStartHour = (calendar.get(Calendar.HOUR_OF_DAY) / 6) * 6
-        return "$year-$day-$periodStartHour"
+        val hour = calendar.get(Calendar.HOUR_OF_DAY)
+        return "$year-$day-$hour"
     }
 
     fun refreshQuotaState() = refreshQuota()
