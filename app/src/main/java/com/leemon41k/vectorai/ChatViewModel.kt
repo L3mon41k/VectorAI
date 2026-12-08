@@ -100,8 +100,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
 
+                val responseLanguage = getApplication<Application>()
+                    .getSharedPreferences("vectorai_settings", Context.MODE_PRIVATE)
+                    .getString("response_language", "ru")
                 val systemInstruction = buildString {
                     append(VECTORAI_SYSTEM_PROMPT)
+                    append(
+                        if (responseLanguage == "en") {
+                            "\\n\\nОтвечай пользователю на английском языке."
+                        } else {
+                            "\\n\\nОтвечай пользователю на русском языке."
+                        }
+                    )
                     if (deepMode) {
                         append("\n\nРЕЖИМ @deep: дай более подробный, структурированный ответ. Объясняй ход решения на понятном уровне, раскрывай важные нюансы и приводи примеры, если они полезны. Не добавляй лишнюю воду.")
                     }
