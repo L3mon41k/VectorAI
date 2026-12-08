@@ -424,6 +424,15 @@ private fun ChatScreen(
     var draft by rememberSaveable { mutableStateOf("") }
     val greeting = greetingForCurrentTime()
     val messageListState = rememberLazyListState()
+
+    // Keep the newest message visible, including while Gemini streams its answer.
+    LaunchedEffect(messages.size, messages.lastOrNull()?.text?.length) {
+        if (messages.isNotEmpty()) {
+            delay(100)
+            messageListState.scrollToItem(messages.size)
+        }
+    }
+
     val topGlassAlpha by animateFloatAsState(
         targetValue = if (messageListState.firstVisibleItemIndex > 0 || messageListState.firstVisibleItemScrollOffset > 0) 0.82f else 0f,
         animationSpec = tween(220),
@@ -541,7 +550,8 @@ private fun ChatScreen(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 14.dp),
+            // Lift the composer slightly above the bottom system area.
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 28.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedTextField(
