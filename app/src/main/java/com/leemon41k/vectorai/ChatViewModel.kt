@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -23,6 +24,8 @@ data class ChatMessage(
     val isUser: Boolean,
     val text: String
 )
+
+data class ChatSession(val id: String, val title: String, val messages: List<ChatMessage>, val updatedAt: Long)
 
 data class ChatUiState(
     val modelReady: Boolean = false,
@@ -40,16 +43,59 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         private const val API_URL = "https://vectorai-api.lemon09062010.workers.dev/chat"
         private const val REQUEST_LIMIT = 150
         private const val QUOTA_PREFS = "vectorai_request_quota"
+        private const val HISTORY_PREFS = "vectorai_chat_history"
     }
 
     private val quotaPrefs = application.getSharedPreferences(QUOTA_PREFS, Context.MODE_PRIVATE)
+    private val historyPrefs = application.getSharedPreferences(HISTORY_PREFS, Context.MODE_PRIVATE)
+    private val _sessions = MutableStateFlow(loadSessions())
+    val sessions: StateFlow<List<ChatSession>> = _sessions.asStateFlow()
+    private var activeSessionId = historyPrefs.getString("active_session", null) ?: _sessions.value.firstOrNull()?.id ?: java.util.UUID.randomUUID().toString()
 
     private val _state = MutableStateFlow(ChatUiState())
     val state: StateFlow<ChatUiState> = _state.asStateFlow()
 
-    private val _messages = MutableStateFlow<List<ChatMessage>>(emptyList())
+    private val _messages = MutableStateFlow(_sessions.value.firstOrNull { it.id == activeSessionId }?.messages ?: emptyList())
     val messages: StateFlow<List<ChatMessage>> = _messages.asStateFlow()
 
+    fun newChat() {
+        activeSessionId = java.util.UUID.randomUUID().toString()
+        _messages.value = emptyList()
+        persistActive()
+    }
+
+    fun openChat(id: String) {
+        val session = _sessions.value.firstOrNull { it.id == id } ?: return
+        activeSessionId = id
+        _messages.value = session.messages
+        historyPrefs.edit().putString("active_session", id).apply()
+    }
+
+    private fun loadSessions(): List<ChatSession> = try {
+        val array = JSONArray(historyPrefs.getString("sessions", "[]"))
+        (0 until array.length()).map { i ->
+            val item = array.getJSONObject(i)
+            val data = item.optJSONArray("messages") ?: JSONArray()
+            val msgs = (0 until data.length()).map { j ->
+                val m = data.getJSONObject(j)
+                ChatMessage(m.optBoolean("user"), m.optString("text"))
+            }
+            ChatSession(item.getString("id"), item.optString("title", "Новый чат"), msgs, item.optLong("updated"))
+        }.sortedByDescending { it.updatedAt }
+    } catch (_: Exception) { emptyList() }
+
+    private fun persistActive() {
+        val title = _messages.value.firstOrNull { it.isUser }?.text?.take(36)?.ifBlank { "Новый чат" } ?: "Новый чат"
+        val current = ChatSession(activeSessionId, title, _messages.value, System.currentTimeMillis())
+        _sessions.value = (listOf(current) + _sessions.value.filterNot { it.id == activeSessionId }).take(100)
+        val all = JSONArray()
+        _sessions.value.forEach { session ->
+            val data = JSONArray()
+            session.messages.forEach { m -> data.put(JSONObject().put("user", m.isUser).put("text", m.text)) }
+            all.put(JSONObject().put("id", session.id).put("title", session.title).put("updated", session.updatedAt).put("messages", data))
+        }
+        historyPrefs.edit().putString("sessions", all.toString()).putString("active_session", activeSessionId).apply()
+    }
     fun prepare() {
         refreshQuota()
         _state.update { it.copy(modelReady = true, isLoading = false, error = null) }
@@ -83,7 +129,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
 
-            _messages.update { it + ChatMessage(isUser = true, text = question) + ChatMessage(isUser = false, text = "") }
+            _messages.update { it + ChatMessage(isUser = true, text = question) + ChatMessage(isUser = false, text = "") }; persistActive()
             _state.update { it.copy(isBusy = true, error = null) }
 
             try {
@@ -217,13 +263,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         return true
     }
 
-    private fun updateLastAssistant(text: String) {
-        _messages.update { current ->
-            if (current.isNotEmpty() && !current.last().isUser) {
-                current.dropLast(1) + current.last().copy(text = text)
-            } else {
-                current + ChatMessage(isUser = false, text = text)
-            }
+    private suspend fun updateLastAssistant(text: String) {
+        _messages.update { current -> if (current.isNotEmpty() && !current.last().isUser) current.dropLast(1) + current.last().copy(text = "") else current + ChatMessage(false, "") }
+        var count = 0
+        val step = if (text.length > 1200) 4 else 2
+        while (count < text.length) {
+            count = (count + step).coerceAtMost(text.length)
+            val partial = text.substring(0, count)
+            _messages.update { current -> current.dropLast(1) + current.last().copy(text = partial) }
+            persistActive()
+            delay(12)
         }
+        persistActive()
     }
 }
