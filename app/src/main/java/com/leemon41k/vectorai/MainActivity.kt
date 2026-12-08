@@ -143,6 +143,7 @@ private fun VectorAIApp() {
     val chatViewModel: ChatViewModel = viewModel()
     val chatState by chatViewModel.state.collectAsState()
     val messages by chatViewModel.messages.collectAsState()
+    val sessions by chatViewModel.sessions.collectAsState()
     LaunchedEffect(Unit) {
         chatViewModel.prepare()
         while (true) {
@@ -182,6 +183,9 @@ private fun VectorAIApp() {
                 currentPage = currentPage,
                 onPageChange = { currentPage = it },
                 messages = messages,
+                sessions = sessions,
+                onOpenChat = chatViewModel::openChat,
+                onNewChat = chatViewModel::newChat,
                 chatState = chatState,
                 onSendMessage = chatViewModel::send,
             )
@@ -312,6 +316,9 @@ private fun MainNavigation(
     currentPage: String,
     onPageChange: (String) -> Unit,
     messages: List<ChatMessage>,
+    sessions: List<ChatSession>,
+    onOpenChat: (String) -> Unit,
+    onNewChat: () -> Unit,
     chatState: ChatUiState,
     onSendMessage: (String) -> Unit
 ) {
@@ -337,21 +344,27 @@ private fun MainNavigation(
                     Spacer(Modifier.height(28.dp))
                     Text("ИСТОРИЯ ЧАТОВ", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(12.dp))
-                    DrawerEntry("Новый чат", selected = currentPage == "chat") {
+                    DrawerEntry("Новый чат", selected = currentPage == "chat" && messages.isEmpty()) {
+                        onNewChat()
                         onPageChange("chat")
                         scope.launch { drawerState.close() }
                     }
-                    Text(
-                        if (messages.isEmpty()) "История пока пуста" else "Текущий диалог",
-                        color = Muted,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(start = 14.dp, top = 8.dp)
-                    )
+                    if (sessions.isEmpty()) {
+                        Text("История пока пуста", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 14.dp, top = 8.dp))
+                    } else {
+                        sessions.forEach { session ->
+                            DrawerEntry(session.title, selected = messages == session.messages) {
+                                onOpenChat(session.id)
+                                onPageChange("chat")
+                                scope.launch { drawerState.close() }
+                            }
+                        }
+                    }
                     Spacer(Modifier.weight(1f))
                     Divider(color = Color.White.copy(alpha = 0.12f))
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        "Версия приложения 0.4.0",
+                        "Версия приложения 1.0.0f-stable_release",
                         color = Color(0xFF777777),
                         fontSize = 12.sp,
                         modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp)
@@ -485,7 +498,7 @@ private fun ChatScreen(
                         Box(
                             modifier = Modifier.fillMaxWidth(0.88f)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(if (message.isUser) Color(0xFF251113) else Color(0xFF171717))
+                                .background(if (message.isUser) Color(0xFF251113) else if (message.text.isBlank() && chatState.isBusy) Color.Transparent else Color(0xFF171717))
                                 .padding(14.dp)
                         ) {
                             if (!message.isUser && message.text.isBlank() && chatState.isBusy) {
