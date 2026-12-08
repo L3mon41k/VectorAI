@@ -1,6 +1,7 @@
 package com.leemon41k.vectorai
 
 import android.os.Bundle
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -60,8 +61,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -82,9 +85,9 @@ private val Muted = Color(0xFF858585)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.BLACK
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.BLACK
-        window.decorView.systemUiVisibility = 0
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
         setContent {
             MaterialTheme {
                 VectorAIApp()
@@ -120,6 +123,7 @@ private fun VectorAIApp() {
 
     Box(modifier = Modifier.fillMaxSize().background(Black)) {
         AnimatedGeometryBackground()
+        FrostedTopOverlay()
 
         if (userName.isBlank()) {
             NameSetupScreen(
@@ -142,6 +146,49 @@ private fun VectorAIApp() {
             )
         }
 
+    }
+}
+
+@Composable
+private fun FrostedTopOverlay() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(112.dp)
+            .align(Alignment.TopCenter)
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .blur(26.dp)
+        ) {
+            drawCircle(
+                color = Red.copy(alpha = 0.22f),
+                radius = size.width * 0.28f,
+                center = androidx.compose.ui.geometry.Offset(size.width * 0.12f, size.height * 0.18f)
+            )
+            drawCircle(
+                color = Color(0xFF777777).copy(alpha = 0.20f),
+                radius = size.width * 0.34f,
+                center = androidx.compose.ui.geometry.Offset(size.width * 0.78f, size.height * 0.05f)
+            )
+            drawCircle(
+                color = Red.copy(alpha = 0.10f),
+                radius = size.width * 0.20f,
+                center = androidx.compose.ui.geometry.Offset(size.width * 0.52f, size.height * 0.30f)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color(0xB8000000),
+                        0.55f to Color(0x70000000),
+                        1f to Color.Transparent
+                    )
+                )
+        )
     }
 }
 
