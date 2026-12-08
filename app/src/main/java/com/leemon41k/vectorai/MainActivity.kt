@@ -344,20 +344,21 @@ private fun MainNavigation(
                 windowInsets = WindowInsets.navigationBars
             ) {
                 Column(modifier = Modifier.fillMaxSize().statusBarsPadding().padding(20.dp)) {
-                    Text("НАСТРОЙКИ", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(12.dp))
-                    DrawerEntry("Настройки", selected = currentPage == "settings") {
-                        onPageChange("settings")
-                        scope.launch { drawerState.close() }
-                    }
-                    Spacer(Modifier.height(28.dp))
-                    Text("ИСТОРИЯ ЧАТОВ", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(12.dp))
-                    DrawerEntry("Новый чат", selected = currentPage == "chat" && messages.isEmpty()) {
+                    DrawerEntry("＋  Новый чат", selected = currentPage == "chat" && messages.isEmpty()) {
                         onNewChat()
                         onPageChange("chat")
                         scope.launch { drawerState.close() }
                     }
+                    Spacer(Modifier.height(22.dp))
+                    Text("ПРИЛОЖЕНИЕ", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(10.dp))
+                    DrawerEntry("Настройки", selected = currentPage == "settings") {
+                        onPageChange("settings")
+                        scope.launch { drawerState.close() }
+                    }
+                    Spacer(Modifier.height(24.dp))
+                    Text("ИСТОРИЯ ЧАТОВ", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(10.dp))
                     if (sessions.isEmpty()) {
                         Text("История пока пуста", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 14.dp, top = 8.dp))
                     } else {
@@ -542,7 +543,7 @@ private fun ChatScreen(
 
         if (chatState.modelReady) {
             Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                Text("Запросы: ${chatState.requestsUsed}/150 · осталось ${chatState.requestsRemaining}", color = Muted, fontSize = 11.sp)
+                Text("Запросы за час: ${chatState.requestsUsed}/50 · осталось ${chatState.requestsRemaining}", color = Muted, fontSize = 11.sp)
                 if (chatState.limitReached) {
                     Text("Достигнут лимит запросов, попробуйте позже", color = Color(0xFFFF7777), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                 }
@@ -711,12 +712,33 @@ private fun SettingsScreen(
             Spacer(Modifier.height(12.dp))
             Text("Цвет акцента", color = SoftWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(6.dp))
-            accentOptions.forEach { (label, _) ->
-                SetupChoice(label, accent == label) {
-                    accent = label
-                    prefs.edit().putString("accent", accent).apply()
-                    applyPalette(theme, accent)
+            accentOptions.chunked(3).forEach { rowOptions ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    rowOptions.forEach { (label, color) ->
+                        Row(
+                            modifier = Modifier.weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (accent == label) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.12f))
+                                .clickable {
+                                    accent = label
+                                    prefs.edit().putString("accent", accent).apply()
+                                    applyPalette(theme, accent)
+                                }
+                                .padding(horizontal = 8.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Box(Modifier.size(12.dp).clip(CircleShape).background(color))
+                            Spacer(Modifier.width(6.dp))
+                            Text(label, color = SoftWhite, fontSize = 11.sp, maxLines = 1)
+                        }
+                    }
+                    repeat(3 - rowOptions.size) { Spacer(Modifier.weight(1f)) }
                 }
+                Spacer(Modifier.height(7.dp))
             }
         }
 
@@ -762,11 +784,21 @@ private fun SettingsScreen(
             }
         }
 
+        SettingsSection("Локальные библиотеки", "Справочные материалы работают без отдельной загрузки") {
+            Text("Математика · программирование · природа · биология · физика · химия · география · страны и столицы · история · астрономия", color = SoftWhite, fontSize = 13.sp, lineHeight = 19.sp)
+            Spacer(Modifier.height(8.dp))
+            Text("Библиотеки дополняют ответы Gemini, но не заменяют интернет и не являются отдельной нейросетью.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+        }
+
+        SettingsSection("Лимит запросов", "50 запросов в каждом часовом интервале") {
+            Text("Счётчик обновляется автоматически в начале следующего часа.", color = Muted, fontSize = 13.sp)
+        }
+
         SettingsSection("О приложении") {
             Text("VectorAI", color = SoftWhite, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
             Text("Версия 1.0.0f-stable_release", color = Muted, fontSize = 13.sp)
-            Text("Gemini Cloud · локальная база знаний · история чатов", color = Muted, fontSize = 12.sp)
+            Text("Gemini Cloud · офлайн-библиотеки · история чатов · режим @deep", color = Muted, fontSize = 12.sp)
         }
         Spacer(Modifier.height(10.dp))
     }
