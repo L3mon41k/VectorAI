@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -567,7 +568,7 @@ private fun GenerationIndicator() {
             val length = size.minDimension * 0.43f
             val baseAngles = listOf(0f, 120f, 240f)
             for (index in 0..2) {
-                drawContext.transform.rotate(
+                rotate(
                     degrees = baseAngles[index] + rotations[index].value,
                     pivot = center
                 ) {
