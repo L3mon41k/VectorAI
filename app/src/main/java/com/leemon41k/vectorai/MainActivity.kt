@@ -32,6 +32,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -628,24 +630,38 @@ private fun GenerationIndicator() {
 
 @Composable
 private fun SettingsScreen(userName: String) {
-    Column(modifier = Modifier.fillMaxSize().statusBarsPadding().padding(top = 22.dp, start = 22.dp, end = 22.dp, bottom = 22.dp)) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("vectorai_settings", android.content.Context.MODE_PRIVATE) }
+    var name by rememberSaveable { mutableStateOf(userName) }
+    var theme by rememberSaveable { mutableStateOf(prefs.getString("theme", "dark").orEmpty()) }
+    var accent by rememberSaveable { mutableStateOf(prefs.getString("accent", "Красный").orEmpty()) }
+    var appLanguage by rememberSaveable { mutableStateOf(prefs.getString("app_language", "ru").orEmpty()) }
+    var responseLanguage by rememberSaveable { mutableStateOf(prefs.getString("response_language", "ru").orEmpty()) }
+    Column(modifier = Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(22.dp)) {
         Text("Настройки", color = SoftWhite, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(24.dp))
-        Text("ПРОФИЛЬ", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp)
-        Spacer(Modifier.height(10.dp))
-        Text("Имя", color = Muted, fontSize = 13.sp)
-        Text(userName, color = SoftWhite, fontSize = 17.sp)
-        Spacer(Modifier.height(24.dp))
-        Divider(color = Color.White.copy(alpha = 0.12f))
-        Spacer(Modifier.height(18.dp))
-        Text("Внешний вид", color = SoftWhite, fontSize = 16.sp)
-        Text("Чёрная тема с красными акцентами", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
-        Spacer(Modifier.height(18.dp))
-        Text("Анимация фона", color = SoftWhite, fontSize = 16.sp)
-        Text("Геометрические элементы активны", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+        Spacer(Modifier.height(20.dp))
+        Text("Имя пользователя", color = Muted, fontSize = 13.sp)
+        OutlinedTextField(value = name, onValueChange = { name = it; prefs.edit().putString("user_name", it).apply() }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = vectorFieldColors())
+        Spacer(Modifier.height(20.dp))
+        Text("Тема", color = SoftWhite, fontSize = 17.sp)
+        SetupChoice("Тёмная", theme == "dark") { theme = "dark"; prefs.edit().putString("theme", theme).apply(); applyPalette(theme, accent) }
+        SetupChoice("Светлая", theme == "light") { theme = "light"; prefs.edit().putString("theme", theme).apply(); applyPalette(theme, accent) }
+        Spacer(Modifier.height(16.dp))
+        Text("Цвет акцента", color = SoftWhite, fontSize = 17.sp)
+        accentOptions.forEach { (label, _) -> SetupChoice(label, accent == label) { accent = label; prefs.edit().putString("accent", accent).apply(); applyPalette(theme, accent) } }
+        Spacer(Modifier.height(16.dp))
+        Text("Язык приложения", color = SoftWhite, fontSize = 17.sp)
+        SetupChoice("Русский", appLanguage == "ru") { appLanguage = "ru"; prefs.edit().putString("app_language", appLanguage).apply() }
+        SetupChoice("English", appLanguage == "en") { appLanguage = "en"; prefs.edit().putString("app_language", appLanguage).apply() }
+        Spacer(Modifier.height(16.dp))
+        Text("Язык ответов Gemini", color = SoftWhite, fontSize = 17.sp)
+        SetupChoice("Русский", responseLanguage == "ru") { responseLanguage = "ru"; prefs.edit().putString("response_language", responseLanguage).apply() }
+        SetupChoice("English", responseLanguage == "en") { responseLanguage = "en"; prefs.edit().putString("response_language", responseLanguage).apply() }
+        Spacer(Modifier.height(20.dp))
+        Text("Анимация фона", color = Muted, fontSize = 13.sp)
+        Text("Геометрические элементы активны", color = Muted, fontSize = 13.sp)
     }
 }
-
 @Composable
 private fun AnimatedGeometryBackground() {
     val transition = rememberInfiniteTransition(label = "geometry")
