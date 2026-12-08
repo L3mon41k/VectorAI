@@ -493,6 +493,7 @@ private fun ChatScreen(
                     Text("$greeting, $userName", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
                 }
                 itemsIndexed(messages) { _, message ->
+                    val bubbleAlpha by animateFloatAsState(targetValue = if (message.isUser) 1f else if (message.text.isBlank()) 0f else 1f, animationSpec = tween(520), label = "answerBubbleAlpha")
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = if (message.isUser) Arrangement.End else Arrangement.Start
@@ -500,7 +501,8 @@ private fun ChatScreen(
                         Box(
                             modifier = Modifier.fillMaxWidth(0.88f)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(if (message.isUser) Color(0xFF251113) else if (message.text.isBlank() && chatState.isBusy) Color.Transparent else Color(0xFF171717))
+                                .background(if (message.isUser) Color(0xFF251113) else Color(0xFF171717))
+                                .alpha(if (message.isUser) 1f else bubbleAlpha)
                                 .padding(14.dp)
                         ) {
                             if (!message.isUser && message.text.isBlank() && chatState.isBusy) {
