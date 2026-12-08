@@ -12,8 +12,25 @@ android {
         applicationId = "com.leemon41k.vectorai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 6
+        versionName = "1.0.0f-stable_release"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file("release-key.p12")
+            storePassword = System.getenv("KEYSTORE_ENCRYPTION_PASSWORD") ?: ""
+            keyAlias = "vectorai"
+            keyPassword = System.getenv("KEYSTORE_ENCRYPTION_PASSWORD") ?: ""
+            storeType = "pkcs12"
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
     }
 
     buildFeatures {
@@ -43,6 +60,5 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.1")
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

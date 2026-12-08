@@ -2,10 +2,9 @@ name: Build VectorAI APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, gemini-cloud-integration ]
   workflow_dispatch:
 
-# Keep only the newest build for this branch; cancel older queued/running runs.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -36,12 +35,30 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Build debug APK
-        run: gradle assembleDebug
+      - name: Build signed release or debug APK
+        id: build
+        env:
+          KEYSTORE_ENCRYPTION_PASSWORD: ${{ secrets.KEYSTORE_ENCRYPTION_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f signing/vectorai-release.p12.enc && -n "${KEYSTORE_ENCRYPTION_PASSWORD:-}" ]]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
+              -in signing/vectorai-release.p12.enc \
+              -out app/release-key.p12 \
+              -pass env:KEYSTORE_ENCRYPTION_PASSWORD
+            gradle assembleRelease
+            echo "apk_path=app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_OUTPUT"
+            echo "artifact_name=VectorAI-1.0.0f-stable_release-signed" >> "$GITHUB_OUTPUT"
+          else
+            gradle assembleDebug
+            echo "apk_path=app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_OUTPUT"
+            echo "artifact_name=VectorAI-1.0.0f-stable_release-debug" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: VectorAI-0.3.0-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: ${{ steps.build.outputs.artifact_name }}
+          path: ${{ steps.build.outputs.apk_path }}
           if-no-files-found: error

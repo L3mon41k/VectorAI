@@ -1,12 +1,16 @@
 package com.leemon41k.vectorai
 
 import android.os.Bundle
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -28,6 +32,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -37,8 +44,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Divider
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -60,10 +67,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -73,18 +83,37 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import java.time.LocalTime
 
-private val Black = Color(0xFF000000)
-private val Panel = Color(0xFF101010)
-private val Red = Color(0xFFFF343B)
-private val SoftWhite = Color(0xFFEDEDED)
-private val Muted = Color(0xFF858585)
+private var Black by mutableStateOf(Color(0xFF000000))
+private var Panel by mutableStateOf(Color(0xFF101010))
+private var Red by mutableStateOf(Color(0xFFFF343B))
+private var SoftWhite by mutableStateOf(Color(0xFFEDEDED))
+private var Muted by mutableStateOf(Color(0xFF858585))
+
+private val accentOptions = listOf(
+    "Красный" to Color(0xFFFF343B),
+    "Синий" to Color(0xFF438BFF),
+    "Фиолетовый" to Color(0xFFAA75FF),
+    "Зелёный" to Color(0xFF36C98A),
+    "Оранжевый" to Color(0xFFFF9238),
+    "Голубой" to Color(0xFF39C8E8),
+    "Розовый" to Color(0xFFFF6FAE)
+)
+
+private fun applyPalette(theme: String, accent: String) {
+    val light = theme == "light"
+    Black = if (light) Color(0xFFF4F4F6) else Color(0xFF000000)
+    Panel = if (light) Color(0xFFFFFFFF) else Color(0xFF101010)
+    SoftWhite = if (light) Color(0xFF171719) else Color(0xFFEDEDED)
+    Muted = if (light) Color(0xFF68686E) else Color(0xFF858585)
+    Red = accentOptions.firstOrNull { it.first == accent }?.second ?: accentOptions.first().second
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.BLACK
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.BLACK
-        window.decorView.systemUiVisibility = 0
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
         setContent {
             MaterialTheme {
                 VectorAIApp()
@@ -102,10 +131,24 @@ private fun VectorAIApp() {
     var userName by rememberSaveable {
         mutableStateOf(preferences.getString("user_name", "").orEmpty())
     }
+    var setupComplete by rememberSaveable {
+        mutableStateOf(preferences.getBoolean("setup_complete", false))
+    }
+    var backgroundAnimationEnabled by rememberSaveable {
+        mutableStateOf(preferences.getBoolean("background_animation", true))
+    }
+    remember {
+        applyPalette(
+            preferences.getString("theme", "dark").orEmpty(),
+            preferences.getString("accent", "Красный").orEmpty()
+        )
+        true
+    }
     var currentPage by rememberSaveable { mutableStateOf("chat") }
     val chatViewModel: ChatViewModel = viewModel()
     val chatState by chatViewModel.state.collectAsState()
     val messages by chatViewModel.messages.collectAsState()
+    val sessions by chatViewModel.sessions.collectAsState()
     LaunchedEffect(Unit) {
         chatViewModel.prepare()
         while (true) {
@@ -119,16 +162,24 @@ private fun VectorAIApp() {
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Black)) {
-        AnimatedGeometryBackground()
+        AnimatedGeometryBackground(enabled = backgroundAnimationEnabled)
 
-        if (userName.isBlank()) {
-            NameSetupScreen(
-                onContinue = { enteredName ->
+        if (!setupComplete) {
+            OnboardingScreen(
+                initialName = userName,
+                onComplete = { enteredName, theme, accent, appLanguage, responseLanguage ->
                     val cleaned = enteredName.trim()
-                    if (cleaned.isNotEmpty()) {
-                        preferences.edit().putString("user_name", cleaned).apply()
-                        userName = cleaned
-                    }
+                    preferences.edit()
+                        .putString("user_name", cleaned)
+                        .putString("theme", theme)
+                        .putString("accent", accent)
+                        .putString("app_language", appLanguage)
+                        .putString("response_language", responseLanguage)
+                        .putBoolean("setup_complete", true)
+                        .apply()
+                    userName = cleaned
+                    applyPalette(theme, accent)
+                    setupComplete = true
                 }
             )
         } else {
@@ -137,9 +188,13 @@ private fun VectorAIApp() {
                 currentPage = currentPage,
                 onPageChange = { currentPage = it },
                 messages = messages,
+                sessions = sessions,
+                onUserNameChange = { userName = it },
+                onBackgroundAnimationChange = { backgroundAnimationEnabled = it },
+                onOpenChat = chatViewModel::openChat,
+                onNewChat = chatViewModel::newChat,
                 chatState = chatState,
                 onSendMessage = chatViewModel::send,
-                onDownloadModel = chatViewModel::startDownload
             )
         }
 
@@ -147,38 +202,118 @@ private fun VectorAIApp() {
 }
 
 @Composable
-private fun NameSetupScreen(onContinue: (String) -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
+private fun OnboardingScreen(
+    initialName: String,
+    onComplete: (String, String, String, String, String) -> Unit
+) {
+    var step by rememberSaveable { mutableStateOf(0) }
+    var name by rememberSaveable { mutableStateOf(initialName) }
+    var theme by rememberSaveable { mutableStateOf("dark") }
+    var accent by rememberSaveable { mutableStateOf("Красный") }
+    var appLanguage by rememberSaveable { mutableStateOf("ru") }
+    var responseLanguage by rememberSaveable { mutableStateOf("ru") }
+
+    val titles = listOf("Знакомство", "Тема оформления", "Цвет акцента", "Язык приложения", "Язык ответов")
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 30.dp),
         verticalArrangement = Arrangement.Center
     ) {
-        Text("VECTORAI", color = SoftWhite, fontSize = 13.sp, letterSpacing = 5.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(34.dp))
-        Text("Как к вам обращаться?", color = SoftWhite, fontSize = 29.sp, lineHeight = 35.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(12.dp))
-        Text("Это имя будет использоваться в приветствиях.", color = Muted, fontSize = 14.sp)
+        Text("VECTORAI", color = Red, fontSize = 13.sp, letterSpacing = 5.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(28.dp))
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            placeholder = { Text("Ваше имя", color = Muted) },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { onContinue(name) }),
-            colors = vectorFieldColors()
-        )
-        Spacer(Modifier.height(18.dp))
-        Button(
-            onClick = { onContinue(name) },
-            enabled = name.trim().isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Red, disabledContainerColor = Color(0xFF552326))
-        ) {
-            Text("Продолжить", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text("Настроим VectorAI", color = SoftWhite, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        Text("Шаг ${step + 1} из 5 · ${titles[step]}", color = Muted, fontSize = 13.sp)
+        Spacer(Modifier.height(28.dp))
+        when (step) {
+            0 -> {
+                Text("Как мне к вам обращаться?", color = SoftWhite, fontSize = 20.sp)
+                Spacer(Modifier.height(16.dp))
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("Ваше имя", color = Muted) },
+                    colors = vectorFieldColors()
+                )
+            }
+            1 -> {
+                Text("Выберите оформление", color = SoftWhite, fontSize = 20.sp)
+                Spacer(Modifier.height(16.dp))
+                listOf("dark" to "Тёмная тема", "light" to "Светлая тема").forEach { (value, label) ->
+                    SetupChoice(label, selected = theme == value, onClick = { theme = value })
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+            2 -> {
+                Text("Выберите цвет акцента", color = SoftWhite, fontSize = 20.sp)
+                Spacer(Modifier.height(16.dp))
+                accentOptions.forEach { (label, color) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            .background(if (accent == label) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+                            .clickable { accent = label }.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.size(20.dp).clip(CircleShape).background(color))
+                        Spacer(Modifier.width(12.dp))
+                        Text(label, color = SoftWhite, fontSize = 15.sp)
+                        Spacer(Modifier.weight(1f))
+                        if (accent == label) Text("✓", color = color, fontSize = 18.sp)
+                    }
+                }
+            }
+            3 -> {
+                Text("На каком языке будет интерфейс?", color = SoftWhite, fontSize = 20.sp)
+                Spacer(Modifier.height(16.dp))
+                SetupChoice("Русский", selected = appLanguage == "ru", onClick = { appLanguage = "ru" })
+                Spacer(Modifier.height(10.dp))
+                SetupChoice("English", selected = appLanguage == "en", onClick = { appLanguage = "en" })
+            }
+            4 -> {
+                Text("На каком языке отвечать?", color = SoftWhite, fontSize = 20.sp)
+                Spacer(Modifier.height(16.dp))
+                SetupChoice("Русский", selected = responseLanguage == "ru", onClick = { responseLanguage = "ru" })
+                Spacer(Modifier.height(10.dp))
+                SetupChoice("English", selected = responseLanguage == "en", onClick = { responseLanguage = "en" })
+                Spacer(Modifier.height(12.dp))
+                Text("Язык ответов можно будет изменить в настройках.", color = Muted, fontSize = 13.sp)
+            }
         }
+        Spacer(Modifier.height(30.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            if (step > 0) {
+                Button(
+                    onClick = { step-- },
+                    modifier = Modifier.weight(1f).height(50.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = SoftWhite)
+                ) { Text("Назад") }
+            }
+            Button(
+                onClick = {
+                    if (step < 4) step++ else onComplete(name, theme, accent, appLanguage, responseLanguage)
+                },
+                enabled = step != 0 || name.trim().isNotEmpty(),
+                modifier = Modifier.weight(1f).height(50.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Red)
+            ) { Text(if (step == 4) "Завершить" else "Продолжить") }
+        }
+    }
+}
+
+@Composable
+private fun SetupChoice(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(if (selected) Red.copy(alpha = 0.14f) else Panel)
+            .clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = SoftWhite, fontSize = 15.sp)
+        Spacer(Modifier.weight(1f))
+        if (selected) Text("✓", color = Red, fontSize = 18.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -188,9 +323,13 @@ private fun MainNavigation(
     currentPage: String,
     onPageChange: (String) -> Unit,
     messages: List<ChatMessage>,
+    sessions: List<ChatSession>,
+    onUserNameChange: (String) -> Unit,
+    onBackgroundAnimationChange: (Boolean) -> Unit,
+    onOpenChat: (String) -> Unit,
+    onNewChat: () -> Unit,
     chatState: ChatUiState,
-    onSendMessage: (String) -> Unit,
-    onDownloadModel: () -> Unit
+    onSendMessage: (String) -> Unit
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -214,21 +353,27 @@ private fun MainNavigation(
                     Spacer(Modifier.height(28.dp))
                     Text("ИСТОРИЯ ЧАТОВ", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(12.dp))
-                    DrawerEntry("Новый чат", selected = currentPage == "chat") {
+                    DrawerEntry("Новый чат", selected = currentPage == "chat" && messages.isEmpty()) {
+                        onNewChat()
                         onPageChange("chat")
                         scope.launch { drawerState.close() }
                     }
-                    Text(
-                        if (messages.isEmpty()) "История пока пуста" else "Текущий диалог",
-                        color = Muted,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(start = 14.dp, top = 8.dp)
-                    )
+                    if (sessions.isEmpty()) {
+                        Text("История пока пуста", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 14.dp, top = 8.dp))
+                    } else {
+                        sessions.forEach { session ->
+                            DrawerEntry(session.title, selected = messages == session.messages) {
+                                onOpenChat(session.id)
+                                onPageChange("chat")
+                                scope.launch { drawerState.close() }
+                            }
+                        }
+                    }
                     Spacer(Modifier.weight(1f))
                     Divider(color = Color.White.copy(alpha = 0.12f))
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        "Версия приложения 0.2.0",
+                        "Версия приложения 1.0.0f-stable_release",
                         color = Color(0xFF777777),
                         fontSize = 12.sp,
                         modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp)
@@ -238,14 +383,17 @@ private fun MainNavigation(
         }
     ) {
         when (currentPage) {
-            "settings" -> SettingsScreen(userName = userName)
+            "settings" -> SettingsScreen(
+                userName = userName,
+                onUserNameChange = onUserNameChange,
+                onBackgroundAnimationChange = onBackgroundAnimationChange
+            )
             else -> ChatScreen(
                 userName = userName,
                 onMenu = { scope.launch { drawerState.open() } },
                 messages = messages,
                 chatState = chatState,
-                onSendMessage = onSendMessage,
-                onDownloadModel = onDownloadModel
+                onSendMessage = onSendMessage
             )
         }
     }
@@ -271,11 +419,16 @@ private fun ChatScreen(
     onMenu: () -> Unit,
     messages: List<ChatMessage>,
     chatState: ChatUiState,
-    onSendMessage: (String) -> Unit,
-    onDownloadModel: () -> Unit
+    onSendMessage: (String) -> Unit
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     val greeting = greetingForCurrentTime()
+    val messageListState = rememberLazyListState()
+    val topGlassAlpha by animateFloatAsState(
+        targetValue = if (messageListState.firstVisibleItemIndex > 0 || messageListState.firstVisibleItemScrollOffset > 0) 0.82f else 0f,
+        animationSpec = tween(220),
+        label = "topGlassAlpha"
+    )
 
     Column(
         modifier = Modifier.fillMaxSize()
@@ -283,16 +436,38 @@ private fun ChatScreen(
             .imePadding()
             .padding(horizontal = 18.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 20.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Canvas(
-                modifier = Modifier.size(44.dp).clickable(onClick = onMenu)
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier.matchParentSize().background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = topGlassAlpha),
+                        0.72f to Color.Black.copy(alpha = topGlassAlpha * 0.62f),
+                        1f to Color.Transparent
+                    )
+                )
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                val lineColor = SoftWhite
-                drawLine(lineColor, androidx.compose.ui.geometry.Offset(3f, size.height * 0.34f), androidx.compose.ui.geometry.Offset(size.width - 3f, size.height * 0.34f), strokeWidth = 2.2f)
-                drawLine(lineColor, androidx.compose.ui.geometry.Offset(3f, size.height * 0.68f), androidx.compose.ui.geometry.Offset(size.width - 3f, size.height * 0.68f), strokeWidth = 2.2f)
+                Canvas(
+                    modifier = Modifier.size(46.dp).clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.07f))
+                        .clickable(onClick = onMenu)
+                ) {
+                    drawCircle(color = Color.White.copy(alpha = 0.22f), style = Stroke(width = 1.2.dp.toPx()))
+                    val left = size.width * 0.29f
+                    val right = size.width * 0.71f
+                    for (fraction in listOf(0.36f, 0.50f, 0.64f)) {
+                        drawLine(
+                            color = SoftWhite,
+                            start = androidx.compose.ui.geometry.Offset(left, size.height * fraction),
+                            end = androidx.compose.ui.geometry.Offset(right, size.height * fraction),
+                            strokeWidth = 2.dp.toPx(),
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round
+                        )
+                    }
+                }
             }
         }
 
@@ -305,67 +480,22 @@ private fun ChatScreen(
 
                 if (!chatState.modelReady) {
                     Spacer(Modifier.height(28.dp))
-                    when {
-                        chatState.isDownloading -> {
-                            Text("Загружаю локальную модель…", color = SoftWhite, fontSize = 14.sp)
-                            Spacer(Modifier.height(12.dp))
-                            LinearProgressIndicator(
-                                progress = chatState.downloadProgress,
-                                modifier = Modifier.fillMaxWidth(),
-                                color = Red,
-                                trackColor = Color.White.copy(alpha = 0.12f)
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            val downloadedMb = chatState.downloadedBytes / 1_000_000
-                            Text("$downloadedMb / ${chatState.totalBytes / 1_000_000} МБ · ${(chatState.downloadProgress * 100).toInt()}%", color = Muted, fontSize = 12.sp)
-                            val speedMb = chatState.downloadSpeed / 1_000_000.0
-                            val eta = chatState.remainingSeconds
-                            Text(
-                                (if (speedMb > 0) String.format(java.util.Locale.getDefault(), "%.1f МБ/с", speedMb) else "Скорость рассчитывается…") +
-                                    if (eta >= 0L) " · осталось ${eta / 60} мин ${eta % 60} сек" else "",
-                                color = Muted,
-                                fontSize = 12.sp
-                            )
-                        }
-                        chatState.isLoading -> {
-                            Text("Запускаю VectorAI…", color = Muted, fontSize = 14.sp)
-                            Spacer(Modifier.height(10.dp))
-                            LinearProgressIndicator(
-                                modifier = Modifier.fillMaxWidth(),
-                                color = Red,
-                                trackColor = Color.White.copy(alpha = 0.12f)
-                            )
-                        }
-                        else -> {
-                            Text(
-                                "Для первого запуска нужно скачать локальную модель VectorAI (около 1,6 ГБ). Загрузка происходит прямо в приложении. После установки помощник сможет работать офлайн.",
-                                color = Muted,
-                                fontSize = 13.sp,
-                                lineHeight = 19.sp
-                            )
-                            chatState.error?.let {
-                                Spacer(Modifier.height(8.dp))
-                                Text(it, color = Color(0xFFFF7777), fontSize = 12.sp, lineHeight = 17.sp)
-                            }
-                            Spacer(Modifier.height(14.dp))
-                            Button(
-                                onClick = onDownloadModel,
-                                modifier = Modifier.fillMaxWidth().height(50.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Red)
-                            ) {
-                                Text(
-                                    if (chatState.downloadedBytes > 0L) "Продолжить загрузку" else "Скачать модель",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
+                    Text("Подключаю VectorAI…", color = Muted, fontSize = 14.sp)
+                    Spacer(Modifier.height(10.dp))
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Red,
+                        trackColor = Color.White.copy(alpha = 0.12f)
+                    )
+                    chatState.error?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(it, color = Color(0xFFFF7777), fontSize = 12.sp, lineHeight = 17.sp)
                     }
                 }
             }
         } else {
             LazyColumn(
+                state = messageListState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 reverseLayout = false
@@ -374,6 +504,11 @@ private fun ChatScreen(
                     Text("$greeting, $userName", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
                 }
                 itemsIndexed(messages) { _, message ->
+                    val bubbleAlpha by animateFloatAsState(
+                        targetValue = if (message.isUser) 1f else if (message.text.isBlank()) { if (chatState.isBusy) 1f else 0f } else 1f,
+                        animationSpec = tween(320),
+                        label = "answerBubbleAlpha"
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = if (message.isUser) Arrangement.End else Arrangement.Start
@@ -382,9 +517,14 @@ private fun ChatScreen(
                             modifier = Modifier.fillMaxWidth(0.88f)
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(if (message.isUser) Color(0xFF251113) else Color(0xFF171717))
+                                .alpha(if (message.isUser) 1f else bubbleAlpha)
                                 .padding(14.dp)
                         ) {
-                            Text(message.text, color = SoftWhite, fontSize = 14.sp, lineHeight = 20.sp)
+                            if (!message.isUser && message.text.isBlank() && chatState.isBusy) {
+                                GenerationIndicator()
+                            } else {
+                                CodeAwareMessage(message.text)
+                            }
                         }
                     }
                 }
@@ -439,27 +579,213 @@ private fun ChatScreen(
 }
 
 @Composable
-private fun SettingsScreen(userName: String) {
-    Column(modifier = Modifier.fillMaxSize().statusBarsPadding().padding(top = 22.dp, start = 22.dp, end = 22.dp, bottom = 22.dp)) {
-        Text("Настройки", color = SoftWhite, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(24.dp))
-        Text("ПРОФИЛЬ", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp)
-        Spacer(Modifier.height(10.dp))
-        Text("Имя", color = Muted, fontSize = 13.sp)
-        Text(userName, color = SoftWhite, fontSize = 17.sp)
-        Spacer(Modifier.height(24.dp))
-        Divider(color = Color.White.copy(alpha = 0.12f))
-        Spacer(Modifier.height(18.dp))
-        Text("Внешний вид", color = SoftWhite, fontSize = 16.sp)
-        Text("Чёрная тема с красными акцентами", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
-        Spacer(Modifier.height(18.dp))
-        Text("Анимация фона", color = SoftWhite, fontSize = 16.sp)
-        Text("Геометрические элементы активны", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+private fun CodeAwareMessage(text: String) {
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val chunks = text.split("```")
+    if (chunks.size < 3) { Text(text, color = SoftWhite, fontSize = 14.sp, lineHeight = 20.sp); return }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        chunks.forEachIndexed { index, chunk ->
+            if (index % 2 == 0) {
+                if (chunk.isNotBlank()) Text(chunk, color = SoftWhite, fontSize = 14.sp, lineHeight = 20.sp)
+            } else {
+                val lines = chunk.trim().split("\n", limit = 2)
+                val language = lines.firstOrNull().orEmpty().ifBlank { "CODE" }.uppercase()
+                val code = if (lines.size > 1) lines[1].trimEnd() else chunk.trim()
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.35f)).padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(language, color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        Text("Копировать", color = SoftWhite, fontSize = 11.sp, modifier = Modifier.clickable { clipboard.setText(androidx.compose.ui.text.AnnotatedString(code)) }.padding(4.dp))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(code, color = SoftWhite, fontSize = 12.sp, lineHeight = 17.sp)
+                }
+            }
+        }
+    }
+}
+@Composable
+private fun GenerationIndicator() {
+    val rotations = remember { List(3) { Animatable(0f) } }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            for (rotation in rotations) {
+                rotation.animateTo(360f, tween(430, easing = FastOutSlowInEasing))
+                rotation.animateTo(370f, tween(75, easing = FastOutSlowInEasing))
+                rotation.animateTo(360f, tween(85, easing = FastOutSlowInEasing))
+                rotation.snapTo(0f)
+                delay(115)
+            }
+        }
+    }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Canvas(modifier = Modifier.size(34.dp)) {
+            val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+            val length = size.minDimension * 0.43f
+            val baseAngles = listOf(0f, 120f, 240f)
+            for (index in 0..2) {
+                rotate(
+                    degrees = baseAngles[index] + rotations[index].value,
+                    pivot = center
+                ) {
+                    drawLine(
+                        color = SoftWhite,
+                        start = center,
+                        end = androidx.compose.ui.geometry.Offset(center.x, center.y - length),
+                        strokeWidth = 2.4.dp.toPx(),
+                        cap = androidx.compose.ui.graphics.StrokeCap.Butt
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.width(11.dp))
+        Text("Генерация ответа", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
 
 @Composable
-private fun AnimatedGeometryBackground() {
+private fun SettingsScreen(
+    userName: String,
+    onUserNameChange: (String) -> Unit,
+    onBackgroundAnimationChange: (Boolean) -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("vectorai_settings", android.content.Context.MODE_PRIVATE) }
+    var name by rememberSaveable { mutableStateOf(userName) }
+    var theme by rememberSaveable { mutableStateOf(prefs.getString("theme", "dark").orEmpty()) }
+    var accent by rememberSaveable { mutableStateOf(prefs.getString("accent", "Красный").orEmpty()) }
+    var appLanguage by rememberSaveable { mutableStateOf(prefs.getString("app_language", "ru").orEmpty()) }
+    var responseLanguage by rememberSaveable { mutableStateOf(prefs.getString("response_language", "ru").orEmpty()) }
+    var backgroundEnabled by rememberSaveable { mutableStateOf(prefs.getBoolean("background_animation", true)) }
+
+    Column(
+        modifier = Modifier.fillMaxSize()
+            .statusBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("Настройки", color = SoftWhite, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+        Text("Персонализация VectorAI", color = Muted, fontSize = 13.sp)
+
+        SettingsSection("Профиль", "Как VectorAI будет к вам обращаться") {
+            OutlinedTextField(
+                value = name,
+                onValueChange = {
+                    name = it
+                    prefs.edit().putString("user_name", it).apply()
+                    onUserNameChange(it)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = { Text("Ваше имя", color = Muted) },
+                colors = vectorFieldColors()
+            )
+        }
+
+        SettingsSection("Внешний вид", "Тема и цвет интерфейса") {
+            Text("Тема оформления", color = SoftWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(6.dp))
+            SetupChoice("Тёмная", theme == "dark") {
+                theme = "dark"
+                prefs.edit().putString("theme", theme).apply()
+                applyPalette(theme, accent)
+            }
+            SetupChoice("Светлая", theme == "light") {
+                theme = "light"
+                prefs.edit().putString("theme", theme).apply()
+                applyPalette(theme, accent)
+            }
+            Spacer(Modifier.height(12.dp))
+            Text("Цвет акцента", color = SoftWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(6.dp))
+            accentOptions.forEach { (label, _) ->
+                SetupChoice(label, accent == label) {
+                    accent = label
+                    prefs.edit().putString("accent", accent).apply()
+                    applyPalette(theme, accent)
+                }
+            }
+        }
+
+        SettingsSection("Языки", "Язык интерфейса и язык ответов") {
+            Text("Язык приложения", color = SoftWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            SetupChoice("Русский", appLanguage == "ru") {
+                appLanguage = "ru"
+                prefs.edit().putString("app_language", appLanguage).apply()
+            }
+            SetupChoice("English", appLanguage == "en") {
+                appLanguage = "en"
+                prefs.edit().putString("app_language", appLanguage).apply()
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("Язык ответов Gemini", color = SoftWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            SetupChoice("Русский", responseLanguage == "ru") {
+                responseLanguage = "ru"
+                prefs.edit().putString("response_language", responseLanguage).apply()
+            }
+            SetupChoice("English", responseLanguage == "en") {
+                responseLanguage = "en"
+                prefs.edit().putString("response_language", responseLanguage).apply()
+            }
+        }
+
+        SettingsSection("Эффекты", "Настройте оформление главного экрана") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Анимированный фон", color = SoftWhite, fontSize = 15.sp)
+                    Text("Плавающие геометрические элементы", color = Muted, fontSize = 12.sp)
+                }
+                androidx.compose.material3.Switch(
+                    checked = backgroundEnabled,
+                    onCheckedChange = {
+                        backgroundEnabled = it
+                        prefs.edit().putBoolean("background_animation", it).apply()
+                        onBackgroundAnimationChange(it)
+                    }
+                )
+            }
+        }
+
+        SettingsSection("О приложении") {
+            Text("VectorAI", color = SoftWhite, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Text("Версия 1.0.0f-stable_release", color = Muted, fontSize = 13.sp)
+            Text("Gemini Cloud · локальная база знаний · история чатов", color = Muted, fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(10.dp))
+    }
+}
+
+@Composable
+private fun SettingsSection(
+    title: String,
+    subtitle: String? = null,
+    content: @Composable () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Panel.copy(alpha = 0.96f))
+            .padding(16.dp)
+    ) {
+        Text(title, color = SoftWhite, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        if (!subtitle.isNullOrBlank()) {
+            Spacer(Modifier.height(3.dp))
+            Text(subtitle, color = Muted, fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(12.dp))
+        content()
+    }
+}
+@Composable
+private fun AnimatedGeometryBackground(enabled: Boolean) {
+    if (!enabled) return
     val transition = rememberInfiniteTransition(label = "geometry")
     val phase by transition.animateFloat(
         initialValue = 0f,
