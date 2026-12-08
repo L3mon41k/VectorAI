@@ -134,6 +134,9 @@ private fun VectorAIApp() {
     var setupComplete by rememberSaveable {
         mutableStateOf(preferences.getBoolean("setup_complete", false))
     }
+    var backgroundAnimationEnabled by rememberSaveable {
+        mutableStateOf(preferences.getBoolean("background_animation", true))
+    }
     remember {
         applyPalette(
             preferences.getString("theme", "dark").orEmpty(),
@@ -159,7 +162,7 @@ private fun VectorAIApp() {
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Black)) {
-        AnimatedGeometryBackground()
+        AnimatedGeometryBackground(enabled = backgroundAnimationEnabled)
 
         if (!setupComplete) {
             OnboardingScreen(
@@ -186,6 +189,7 @@ private fun VectorAIApp() {
                 onPageChange = { currentPage = it },
                 messages = messages,
                 sessions = sessions,
+                onUserNameChange = { userName = it },
                 onOpenChat = chatViewModel::openChat,
                 onNewChat = chatViewModel::newChat,
                 chatState = chatState,
@@ -319,6 +323,7 @@ private fun MainNavigation(
     onPageChange: (String) -> Unit,
     messages: List<ChatMessage>,
     sessions: List<ChatSession>,
+    onUserNameChange: (String) -> Unit,
     onOpenChat: (String) -> Unit,
     onNewChat: () -> Unit,
     chatState: ChatUiState,
@@ -376,7 +381,7 @@ private fun MainNavigation(
         }
     ) {
         when (currentPage) {
-            "settings" -> SettingsScreen(userName = userName)
+            "settings" -> SettingsScreen(userName = userName, onUserNameChange = onUserNameChange)
             else -> ChatScreen(
                 userName = userName,
                 onMenu = { scope.launch { drawerState.open() } },
@@ -493,7 +498,11 @@ private fun ChatScreen(
                     Text("$greeting, $userName", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
                 }
                 itemsIndexed(messages) { _, message ->
-                    val bubbleAlpha by animateFloatAsState(targetValue = if (message.isUser) 1f else if (message.text.isBlank()) 0f else 1f, animationSpec = tween(520), label = "answerBubbleAlpha")
+                    val bubbleAlpha by animateFloatAsState(
+                        targetValue = if (message.isUser) 1f else if (message.text.isBlank()) { if (chatState.isBusy) 1f else 0f } else 1f,
+                        animationSpec = tween(320),
+                        label = "answerBubbleAlpha"
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = if (message.isUser) Arrangement.End else Arrangement.Start
@@ -631,7 +640,10 @@ private fun GenerationIndicator() {
 }
 
 @Composable
-private fun SettingsScreen(userName: String) {
+private fun SettingsScreen(
+    userName: String,
+    onUserNameChange: (String) -> Unit
+) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("vectorai_settings", android.content.Context.MODE_PRIVATE) }
     var name by rememberSaveable { mutableStateOf(userName) }
@@ -639,33 +651,133 @@ private fun SettingsScreen(userName: String) {
     var accent by rememberSaveable { mutableStateOf(prefs.getString("accent", "Красный").orEmpty()) }
     var appLanguage by rememberSaveable { mutableStateOf(prefs.getString("app_language", "ru").orEmpty()) }
     var responseLanguage by rememberSaveable { mutableStateOf(prefs.getString("response_language", "ru").orEmpty()) }
-    Column(modifier = Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(22.dp)) {
+    var backgroundEnabled by rememberSaveable { mutableStateOf(prefs.getBoolean("background_animation", true)) }
+
+    Column(
+        modifier = Modifier.fillMaxSize()
+            .statusBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
         Text("Настройки", color = SoftWhite, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(20.dp))
-        Text("Имя пользователя", color = Muted, fontSize = 13.sp)
-        OutlinedTextField(value = name, onValueChange = { name = it; prefs.edit().putString("user_name", it).apply() }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = vectorFieldColors())
-        Spacer(Modifier.height(20.dp))
-        Text("Тема", color = SoftWhite, fontSize = 17.sp)
-        SetupChoice("Тёмная", theme == "dark") { theme = "dark"; prefs.edit().putString("theme", theme).apply(); applyPalette(theme, accent) }
-        SetupChoice("Светлая", theme == "light") { theme = "light"; prefs.edit().putString("theme", theme).apply(); applyPalette(theme, accent) }
-        Spacer(Modifier.height(16.dp))
-        Text("Цвет акцента", color = SoftWhite, fontSize = 17.sp)
-        accentOptions.forEach { (label, _) -> SetupChoice(label, accent == label) { accent = label; prefs.edit().putString("accent", accent).apply(); applyPalette(theme, accent) } }
-        Spacer(Modifier.height(16.dp))
-        Text("Язык приложения", color = SoftWhite, fontSize = 17.sp)
-        SetupChoice("Русский", appLanguage == "ru") { appLanguage = "ru"; prefs.edit().putString("app_language", appLanguage).apply() }
-        SetupChoice("English", appLanguage == "en") { appLanguage = "en"; prefs.edit().putString("app_language", appLanguage).apply() }
-        Spacer(Modifier.height(16.dp))
-        Text("Язык ответов Gemini", color = SoftWhite, fontSize = 17.sp)
-        SetupChoice("Русский", responseLanguage == "ru") { responseLanguage = "ru"; prefs.edit().putString("response_language", responseLanguage).apply() }
-        SetupChoice("English", responseLanguage == "en") { responseLanguage = "en"; prefs.edit().putString("response_language", responseLanguage).apply() }
-        Spacer(Modifier.height(20.dp))
-        Text("Анимация фона", color = Muted, fontSize = 13.sp)
-        Text("Геометрические элементы активны", color = Muted, fontSize = 13.sp)
+        Text("Персонализация VectorAI", color = Muted, fontSize = 13.sp)
+
+        SettingsSection("Профиль", "Как VectorAI будет к вам обращаться") {
+            OutlinedTextField(
+                value = name,
+                onValueChange = {
+                    name = it
+                    prefs.edit().putString("user_name", it).apply()
+                    onUserNameChange(it)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = { Text("Ваше имя", color = Muted) },
+                colors = vectorFieldColors()
+            )
+        }
+
+        SettingsSection("Внешний вид", "Тема и цвет интерфейса") {
+            Text("Тема оформления", color = SoftWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(6.dp))
+            SetupChoice("Тёмная", theme == "dark") {
+                theme = "dark"
+                prefs.edit().putString("theme", theme).apply()
+                applyPalette(theme, accent)
+            }
+            SetupChoice("Светлая", theme == "light") {
+                theme = "light"
+                prefs.edit().putString("theme", theme).apply()
+                applyPalette(theme, accent)
+            }
+            Spacer(Modifier.height(12.dp))
+            Text("Цвет акцента", color = SoftWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(6.dp))
+            accentOptions.forEach { (label, _) ->
+                SetupChoice(label, accent == label) {
+                    accent = label
+                    prefs.edit().putString("accent", accent).apply()
+                    applyPalette(theme, accent)
+                }
+            }
+        }
+
+        SettingsSection("Языки", "Язык интерфейса и язык ответов") {
+            Text("Язык приложения", color = SoftWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            SetupChoice("Русский", appLanguage == "ru") {
+                appLanguage = "ru"
+                prefs.edit().putString("app_language", appLanguage).apply()
+            }
+            SetupChoice("English", appLanguage == "en") {
+                appLanguage = "en"
+                prefs.edit().putString("app_language", appLanguage).apply()
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("Язык ответов Gemini", color = SoftWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            SetupChoice("Русский", responseLanguage == "ru") {
+                responseLanguage = "ru"
+                prefs.edit().putString("response_language", responseLanguage).apply()
+            }
+            SetupChoice("English", responseLanguage == "en") {
+                responseLanguage = "en"
+                prefs.edit().putString("response_language", responseLanguage).apply()
+            }
+        }
+
+        SettingsSection("Эффекты", "Настройте оформление главного экрана") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Анимированный фон", color = SoftWhite, fontSize = 15.sp)
+                    Text("Плавающие геометрические элементы", color = Muted, fontSize = 12.sp)
+                }
+                androidx.compose.material3.Switch(
+                    checked = backgroundEnabled,
+                    onCheckedChange = {
+                        backgroundEnabled = it
+                        prefs.edit().putBoolean("background_animation", it).apply()
+                    }
+                )
+            }
+        }
+
+        SettingsSection("О приложении") {
+            Text("VectorAI", color = SoftWhite, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Text("Версия 1.0.0f-stable_release", color = Muted, fontSize = 13.sp)
+            Text("Gemini Cloud · локальная база знаний · история чатов", color = Muted, fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(10.dp))
+    }
+}
+
+@Composable
+private fun SettingsSection(
+    title: String,
+    subtitle: String? = null,
+    content: @Composable () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Panel.copy(alpha = 0.96f))
+            .padding(16.dp)
+    ) {
+        Text(title, color = SoftWhite, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        if (!subtitle.isNullOrBlank()) {
+            Spacer(Modifier.height(3.dp))
+            Text(subtitle, color = Muted, fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(12.dp))
+        content()
     }
 }
 @Composable
-private fun AnimatedGeometryBackground() {
+private fun AnimatedGeometryBackground(enabled: Boolean) {
+    if (!enabled) return
     val transition = rememberInfiniteTransition(label = "geometry")
     val phase by transition.animateFloat(
         initialValue = 0f,
