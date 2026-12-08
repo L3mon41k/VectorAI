@@ -49,11 +49,11 @@ jobs:
               -pass env:KEYSTORE_ENCRYPTION_PASSWORD
             gradle assembleRelease
             echo "apk_path=app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_OUTPUT"
-            echo "artifact_name=VectorAI-1.0.0f-stable_release-signed" >> "$GITHUB_OUTPUT"
+            echo "artifact_name=VectorAI-1.0.1-stable_release-signed" >> "$GITHUB_OUTPUT"
           else
             gradle assembleDebug
             echo "apk_path=app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_OUTPUT"
-            echo "artifact_name=VectorAI-1.0.0f-stable_release-debug" >> "$GITHUB_OUTPUT"
+            echo "artifact_name=VectorAI-1.0.1-stable_release-debug" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Upload APK
