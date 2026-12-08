@@ -2,7 +2,7 @@ name: Build VectorAI APK
 
 on:
   push:
-    branches: [ main, gemini-cloud-integration, feature/chat-scroll-and-offline-library ]
+    branches: [ main, gemini-cloud-integration, feature/chat-scroll-and-offline-library, feature/local-libraries-quota-readme ]
   workflow_dispatch:
 
 concurrency:
