@@ -38,7 +38,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Divider
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -139,7 +138,6 @@ private fun VectorAIApp() {
                 messages = messages,
                 chatState = chatState,
                 onSendMessage = chatViewModel::send,
-                onDownloadModel = chatViewModel::startDownload
             )
         }
 
@@ -189,8 +187,7 @@ private fun MainNavigation(
     onPageChange: (String) -> Unit,
     messages: List<ChatMessage>,
     chatState: ChatUiState,
-    onSendMessage: (String) -> Unit,
-    onDownloadModel: () -> Unit
+    onSendMessage: (String) -> Unit
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -244,8 +241,7 @@ private fun MainNavigation(
                 onMenu = { scope.launch { drawerState.open() } },
                 messages = messages,
                 chatState = chatState,
-                onSendMessage = onSendMessage,
-                onDownloadModel = onDownloadModel
+                onSendMessage = onSendMessage
             )
         }
     }
@@ -271,8 +267,7 @@ private fun ChatScreen(
     onMenu: () -> Unit,
     messages: List<ChatMessage>,
     chatState: ChatUiState,
-    onSendMessage: (String) -> Unit,
-    onDownloadModel: () -> Unit
+    onSendMessage: (String) -> Unit
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     val greeting = greetingForCurrentTime()
@@ -305,62 +300,16 @@ private fun ChatScreen(
 
                 if (!chatState.modelReady) {
                     Spacer(Modifier.height(28.dp))
-                    when {
-                        chatState.isDownloading -> {
-                            Text("Загружаю локальную модель…", color = SoftWhite, fontSize = 14.sp)
-                            Spacer(Modifier.height(12.dp))
-                            LinearProgressIndicator(
-                                progress = chatState.downloadProgress,
-                                modifier = Modifier.fillMaxWidth(),
-                                color = Red,
-                                trackColor = Color.White.copy(alpha = 0.12f)
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            val downloadedMb = chatState.downloadedBytes / 1_000_000
-                            Text("$downloadedMb / ${chatState.totalBytes / 1_000_000} МБ · ${(chatState.downloadProgress * 100).toInt()}%", color = Muted, fontSize = 12.sp)
-                            val speedMb = chatState.downloadSpeed / 1_000_000.0
-                            val eta = chatState.remainingSeconds
-                            Text(
-                                (if (speedMb > 0) String.format(java.util.Locale.getDefault(), "%.1f МБ/с", speedMb) else "Скорость рассчитывается…") +
-                                    if (eta >= 0L) " · осталось ${eta / 60} мин ${eta % 60} сек" else "",
-                                color = Muted,
-                                fontSize = 12.sp
-                            )
-                        }
-                        chatState.isLoading -> {
-                            Text("Запускаю VectorAI…", color = Muted, fontSize = 14.sp)
-                            Spacer(Modifier.height(10.dp))
-                            LinearProgressIndicator(
-                                modifier = Modifier.fillMaxWidth(),
-                                color = Red,
-                                trackColor = Color.White.copy(alpha = 0.12f)
-                            )
-                        }
-                        else -> {
-                            Text(
-                                "Для первого запуска нужно скачать локальную модель VectorAI (около 1,6 ГБ). Загрузка происходит прямо в приложении. После установки помощник сможет работать офлайн.",
-                                color = Muted,
-                                fontSize = 13.sp,
-                                lineHeight = 19.sp
-                            )
-                            chatState.error?.let {
-                                Spacer(Modifier.height(8.dp))
-                                Text(it, color = Color(0xFFFF7777), fontSize = 12.sp, lineHeight = 17.sp)
-                            }
-                            Spacer(Modifier.height(14.dp))
-                            Button(
-                                onClick = onDownloadModel,
-                                modifier = Modifier.fillMaxWidth().height(50.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Red)
-                            ) {
-                                Text(
-                                    if (chatState.downloadedBytes > 0L) "Продолжить загрузку" else "Скачать модель",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
+                    Text("Подключаю VectorAI…", color = Muted, fontSize = 14.sp)
+                    Spacer(Modifier.height(10.dp))
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Red,
+                        trackColor = Color.White.copy(alpha = 0.12f)
+                    )
+                    chatState.error?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(it, color = Color(0xFFFF7777), fontSize = 12.sp, lineHeight = 17.sp)
                     }
                 }
             }
