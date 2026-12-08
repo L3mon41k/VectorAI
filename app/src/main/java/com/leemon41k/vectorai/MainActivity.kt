@@ -190,6 +190,7 @@ private fun VectorAIApp() {
                 messages = messages,
                 sessions = sessions,
                 onUserNameChange = { userName = it },
+                onBackgroundAnimationChange = { backgroundAnimationEnabled = it },
                 onOpenChat = chatViewModel::openChat,
                 onNewChat = chatViewModel::newChat,
                 chatState = chatState,
@@ -324,6 +325,7 @@ private fun MainNavigation(
     messages: List<ChatMessage>,
     sessions: List<ChatSession>,
     onUserNameChange: (String) -> Unit,
+    onBackgroundAnimationChange: (Boolean) -> Unit,
     onOpenChat: (String) -> Unit,
     onNewChat: () -> Unit,
     chatState: ChatUiState,
@@ -381,7 +383,11 @@ private fun MainNavigation(
         }
     ) {
         when (currentPage) {
-            "settings" -> SettingsScreen(userName = userName, onUserNameChange = onUserNameChange)
+            "settings" -> SettingsScreen(
+                userName = userName,
+                onUserNameChange = onUserNameChange,
+                onBackgroundAnimationChange = onBackgroundAnimationChange
+            )
             else -> ChatScreen(
                 userName = userName,
                 onMenu = { scope.launch { drawerState.open() } },
@@ -642,7 +648,8 @@ private fun GenerationIndicator() {
 @Composable
 private fun SettingsScreen(
     userName: String,
-    onUserNameChange: (String) -> Unit
+    onUserNameChange: (String) -> Unit,
+    onBackgroundAnimationChange: (Boolean) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("vectorai_settings", android.content.Context.MODE_PRIVATE) }
@@ -739,6 +746,7 @@ private fun SettingsScreen(
                     onCheckedChange = {
                         backgroundEnabled = it
                         prefs.edit().putBoolean("background_animation", it).apply()
+                        onBackgroundAnimationChange(it)
                     }
                 )
             }
