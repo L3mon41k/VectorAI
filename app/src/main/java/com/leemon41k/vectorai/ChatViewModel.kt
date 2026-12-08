@@ -37,7 +37,7 @@ data class ChatUiState(
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
     companion object {
         // Replace this with the URL assigned to your deployed Cloudflare Worker.
-        private const val API_URL = "https://YOUR-WORKER-NAME.YOUR-SUBDOMAIN.workers.dev/chat"
+        private const val API_URL = "https://vectorai-api.lemon09062010.workers.dev/chat"
         private const val REQUEST_LIMIT = 150
         private const val QUOTA_PREFS = "vectorai_request_quota"
     }
