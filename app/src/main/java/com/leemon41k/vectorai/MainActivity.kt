@@ -5,6 +5,8 @@ import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -368,7 +370,11 @@ private fun ChatScreen(
                                 .background(if (message.isUser) Color(0xFF251113) else Color(0xFF171717))
                                 .padding(14.dp)
                         ) {
-                            Text(message.text, color = SoftWhite, fontSize = 14.sp, lineHeight = 20.sp)
+                            if (!message.isUser && message.text.isBlank() && chatState.isBusy) {
+                                GenerationIndicator()
+                            } else {
+                                Text(message.text, color = SoftWhite, fontSize = 14.sp, lineHeight = 20.sp)
+                            }
                         }
                     }
                 }
@@ -419,6 +425,47 @@ private fun ChatScreen(
                 Text("↑", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Medium)
             }
         }
+    }
+}
+
+@Composable
+private fun GenerationIndicator() {
+    val rotations = remember { List(3) { Animatable(0f) } }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            for (rotation in rotations) {
+                rotation.animateTo(360f, tween(430, easing = FastOutSlowInEasing))
+                rotation.animateTo(370f, tween(75, easing = FastOutSlowInEasing))
+                rotation.animateTo(360f, tween(85, easing = FastOutSlowInEasing))
+                rotation.snapTo(0f)
+                delay(115)
+            }
+        }
+    }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Canvas(modifier = Modifier.size(34.dp)) {
+            val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+            val length = size.minDimension * 0.43f
+            val baseAngles = listOf(0f, 120f, 240f)
+            for (index in 0..2) {
+                drawContext.transform.rotate(
+                    degrees = baseAngles[index] + rotations[index].value,
+                    pivot = center
+                ) {
+                    drawLine(
+                        color = SoftWhite,
+                        start = center,
+                        end = androidx.compose.ui.geometry.Offset(center.x, center.y - length),
+                        strokeWidth = 2.4.dp.toPx(),
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.width(11.dp))
+        Text("Генерация ответа", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
 
