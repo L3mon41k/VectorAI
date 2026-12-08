@@ -8,7 +8,6 @@ import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -458,7 +457,7 @@ private fun ChatScreen(
     val microphonePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) speechLauncher.launch(speechIntent)
+        if (granted && speechIntent.resolveActivity(context.packageManager) != null) speechLauncher.launch(speechIntent)
         else Toast.makeText(context, localized("Для голосового ввода нужен доступ к микрофону.", "Microphone access is needed for voice input."), Toast.LENGTH_SHORT).show()
     }
     val greeting = greetingForCurrentTime()
@@ -615,8 +614,9 @@ private fun ChatScreen(
                 modifier = Modifier.size(44.dp).clip(CircleShape)
                     .background(Panel)
                     .clickable(enabled = chatState.modelReady && !chatState.isBusy && !chatState.limitReached) {
-                        if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                            speechLauncher.launch(speechIntent)
+                        if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            if (speechIntent.resolveActivity(context.packageManager) != null) speechLauncher.launch(speechIntent)
+                            else Toast.makeText(context, localized("На устройстве нет службы распознавания речи.", "No speech recognition service is available."), Toast.LENGTH_SHORT).show()
                         } else {
                             microphonePermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
                         }
