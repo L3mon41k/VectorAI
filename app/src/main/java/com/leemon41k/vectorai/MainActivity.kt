@@ -1,6 +1,14 @@
 package com.leemon41k.vectorai
 
 import android.os.Bundle
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.content.pm.PackageManager
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -26,6 +34,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -429,6 +438,29 @@ private fun ChatScreen(
     onSendMessage: (String) -> Unit
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val speechIntent = remember(UiLanguage) {
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (UiLanguage == "en") "en-US" else "ru-RU")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, localized("Говорите…", "Speak now…"))
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+    }
+    val speechLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!spoken.isNullOrBlank()) draft = listOf(draft.trim(), spoken.trim()).filter { it.isNotBlank() }.joinToString(" ")
+        }
+    }
+    val microphonePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) speechLauncher.launch(speechIntent)
+        else Toast.makeText(context, localized("Для голосового ввода нужен доступ к микрофону.", "Microphone access is needed for voice input."), Toast.LENGTH_SHORT).show()
+    }
     val greeting = greetingForCurrentTime()
     val messageListState = rememberLazyListState()
 
@@ -557,18 +589,19 @@ private fun ChatScreen(
         }
 
         Row(
-            // Lift the composer slightly above the bottom system area.
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 28.dp),
-            verticalAlignment = Alignment.CenterVertically
+            // Compact composer: message field, microphone, then send.
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 28.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             OutlinedTextField(
                 value = draft,
                 onValueChange = { draft = it },
                 enabled = chatState.modelReady && !chatState.isBusy && !chatState.limitReached,
-                modifier = Modifier.weight(1f),
-                placeholder = { Text(localized("Сообщение VectorAI...","Message VectorAI..."), color = Muted, fontSize = 14.sp) },
-                shape = RoundedCornerShape(18.dp),
-                maxLines = 4,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                placeholder = { Text(localized("Сообщение…", "Message…"), color = Muted, fontSize = 13.sp, maxLines = 1) },
+                shape = RoundedCornerShape(16.dp),
+                singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = {
                     if (draft.isNotBlank() && chatState.modelReady && !chatState.isBusy && !chatState.limitReached) {
@@ -578,20 +611,69 @@ private fun ChatScreen(
                 }),
                 colors = vectorFieldColors()
             )
-            Spacer(Modifier.width(8.dp))
             Box(
-                modifier = Modifier.size(50.dp).clip(CircleShape).background(Red)
-                    .clickable {
-                        if (draft.isNotBlank() && chatState.modelReady && !chatState.isBusy && !chatState.limitReached) {
-                            onSendMessage(draft.trim())
-                            draft = ""
+                modifier = Modifier.size(44.dp).clip(CircleShape)
+                    .background(Panel)
+                    .clickable(enabled = chatState.modelReady && !chatState.isBusy && !chatState.limitReached) {
+                        if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            speechLauncher.launch(speechIntent)
+                        } else {
+                            microphonePermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
                         }
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Text("↑", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Medium)
+                MicrophoneGlyph()
+            }
+            Box(
+                modifier = Modifier.size(44.dp).clip(CircleShape).background(Red)
+                    .clickable(enabled = draft.isNotBlank() && chatState.modelReady && !chatState.isBusy && !chatState.limitReached) {
+                        onSendMessage(draft.trim())
+                        draft = ""
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("↑", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Medium)
             }
         }
+    }
+}
+
+@Composable
+private fun MicrophoneGlyph() {
+    Canvas(Modifier.size(22.dp)) {
+        val cx = size.width / 2f
+        val top = size.height * 0.12f
+        val bottom = size.height * 0.62f
+        drawRoundRect(
+            color = SoftWhite,
+            topLeft = androidx.compose.ui.geometry.Offset(cx - size.width * 0.13f, top),
+            size = androidx.compose.ui.geometry.Size(size.width * 0.26f, bottom - top),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * 0.14f)
+        )
+        drawArc(
+            color = SoftWhite,
+            startAngle = 0f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.22f, size.height * 0.27f),
+            size = androidx.compose.ui.geometry.Size(size.width * 0.56f, size.height * 0.54f),
+            style = Stroke(width = 1.8.dp.toPx())
+        )
+        drawLine(
+            color = SoftWhite,
+            start = androidx.compose.ui.geometry.Offset(cx, size.height * 0.80f),
+            end = androidx.compose.ui.geometry.Offset(cx, size.height * 0.94f),
+            strokeWidth = 1.8.dp.toPx(),
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+        drawLine(
+            color = SoftWhite,
+            start = androidx.compose.ui.geometry.Offset(size.width * 0.34f, size.height * 0.94f),
+            end = androidx.compose.ui.geometry.Offset(size.width * 0.66f, size.height * 0.94f),
+            strokeWidth = 1.8.dp.toPx(),
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
     }
 }
 
