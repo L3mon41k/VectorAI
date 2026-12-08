@@ -374,7 +374,7 @@ private fun MainNavigation(
                     Divider(color = Color.White.copy(alpha = 0.12f))
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        "Версия приложения 1.0.0f-stable_release",
+                        "Версия приложения 1.0.1-stable_release",
                         color = Color(0xFF777777),
                         fontSize = 12.sp,
                         modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp)
@@ -797,7 +797,7 @@ private fun SettingsScreen(
         SettingsSection("О приложении") {
             Text("VectorAI", color = SoftWhite, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
-            Text("Версия 1.0.0f-stable_release", color = Muted, fontSize = 13.sp)
+            Text("Версия 1.0.1-stable_release", color = Muted, fontSize = 13.sp)
             Text("Gemini Cloud · офлайн-библиотеки · история чатов · режим @deep", color = Muted, fontSize = 12.sp)
         }
         Spacer(Modifier.height(10.dp))
