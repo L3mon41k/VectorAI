@@ -1,6 +1,13 @@
 package com.leemon41k.vectorai
 
 import android.os.Bundle
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.content.pm.PackageManager
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -26,6 +33,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -83,6 +91,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import java.time.LocalTime
 
+private var UiLanguage by mutableStateOf("ru")
+private fun localized(ru: String, en: String) = if (UiLanguage == "en") en else ru
+private fun accentName(label: String) = when(label) { "Красный" -> localized("Красный","Red"); "Синий" -> localized("Синий","Blue"); "Фиолетовый" -> localized("Фиолетовый","Purple"); "Зелёный" -> localized("Зелёный","Green"); "Оранжевый" -> localized("Оранжевый","Orange"); "Голубой" -> localized("Голубой","Cyan"); "Розовый" -> localized("Розовый","Pink"); else -> label }
+
 private var Black by mutableStateOf(Color(0xFF000000))
 private var Panel by mutableStateOf(Color(0xFF101010))
 private var Red by mutableStateOf(Color(0xFFFF343B))
@@ -138,6 +150,7 @@ private fun VectorAIApp() {
         mutableStateOf(preferences.getBoolean("background_animation", true))
     }
     remember {
+        UiLanguage = preferences.getString("app_language", "ru").orEmpty()
         applyPalette(
             preferences.getString("theme", "dark").orEmpty(),
             preferences.getString("accent", "Красный").orEmpty()
@@ -213,40 +226,41 @@ private fun OnboardingScreen(
     var appLanguage by rememberSaveable { mutableStateOf("ru") }
     var responseLanguage by rememberSaveable { mutableStateOf("ru") }
 
-    val titles = listOf("Знакомство", "Тема оформления", "Цвет акцента", "Язык приложения", "Язык ответов")
+    LaunchedEffect(appLanguage) { UiLanguage = appLanguage }
+    val titles = if (UiLanguage == "en") listOf("Introduction", "Appearance", "Accent colour", "App language", "Response language") else listOf("Знакомство", localized("Тема оформления","Theme"), localized("Цвет акцента","Accent colour"), localized("Язык приложения","App language"), "Язык ответов")
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 30.dp),
         verticalArrangement = Arrangement.Center
     ) {
         Text("VECTORAI", color = Red, fontSize = 13.sp, letterSpacing = 5.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(28.dp))
-        Text("Настроим VectorAI", color = SoftWhite, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+        Text(localized("Настроим VectorAI","Set up VectorAI"), color = SoftWhite, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
-        Text("Шаг ${step + 1} из 5 · ${titles[step]}", color = Muted, fontSize = 13.sp)
+        Text(if (UiLanguage == "en") "Step ${step + 1} of 5 · ${titles[step]}" else "Шаг ${step + 1} из 5 · ${titles[step]}", color = Muted, fontSize = 13.sp)
         Spacer(Modifier.height(28.dp))
         when (step) {
             0 -> {
-                Text("Как мне к вам обращаться?", color = SoftWhite, fontSize = 20.sp)
+                Text(localized("Как мне к вам обращаться?","What should I call you?"), color = SoftWhite, fontSize = 20.sp)
                 Spacer(Modifier.height(16.dp))
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    placeholder = { Text("Ваше имя", color = Muted) },
+                    placeholder = { Text(localized("Ваше имя","Your name"), color = Muted) },
                     colors = vectorFieldColors()
                 )
             }
             1 -> {
-                Text("Выберите оформление", color = SoftWhite, fontSize = 20.sp)
+                Text(localized("Выберите оформление","Choose your theme"), color = SoftWhite, fontSize = 20.sp)
                 Spacer(Modifier.height(16.dp))
                 listOf("dark" to "Тёмная тема", "light" to "Светлая тема").forEach { (value, label) ->
-                    SetupChoice(label, selected = theme == value, onClick = { theme = value })
+                    SetupChoice(localized(label, if (value == "dark") "Dark theme" else "Light theme"), selected = theme == value, onClick = { theme = value })
                     Spacer(Modifier.height(10.dp))
                 }
             }
             2 -> {
-                Text("Выберите цвет акцента", color = SoftWhite, fontSize = 20.sp)
+                Text(localized("Выберите цвет акцента","Choose an accent colour"), color = SoftWhite, fontSize = 20.sp)
                 Spacer(Modifier.height(16.dp))
                 accentOptions.forEach { (label, color) ->
                     Row(
@@ -257,27 +271,27 @@ private fun OnboardingScreen(
                     ) {
                         Box(Modifier.size(20.dp).clip(CircleShape).background(color))
                         Spacer(Modifier.width(12.dp))
-                        Text(label, color = SoftWhite, fontSize = 15.sp)
+                        Text(accentName(label), color = SoftWhite, fontSize = 15.sp)
                         Spacer(Modifier.weight(1f))
                         if (accent == label) Text("✓", color = color, fontSize = 18.sp)
                     }
                 }
             }
             3 -> {
-                Text("На каком языке будет интерфейс?", color = SoftWhite, fontSize = 20.sp)
+                Text(localized("На каком языке будет интерфейс?","Which language should the interface use?"), color = SoftWhite, fontSize = 20.sp)
                 Spacer(Modifier.height(16.dp))
-                SetupChoice("Русский", selected = appLanguage == "ru", onClick = { appLanguage = "ru" })
+                SetupChoice(localized("Русский","Russian"), selected = appLanguage == "ru", onClick = { appLanguage = "ru" })
                 Spacer(Modifier.height(10.dp))
                 SetupChoice("English", selected = appLanguage == "en", onClick = { appLanguage = "en" })
             }
             4 -> {
-                Text("На каком языке отвечать?", color = SoftWhite, fontSize = 20.sp)
+                Text(localized("На каком языке отвечать?","Which language should responses use?"), color = SoftWhite, fontSize = 20.sp)
                 Spacer(Modifier.height(16.dp))
-                SetupChoice("Русский", selected = responseLanguage == "ru", onClick = { responseLanguage = "ru" })
+                SetupChoice(localized("Русский","Russian"), selected = responseLanguage == "ru", onClick = { responseLanguage = "ru" })
                 Spacer(Modifier.height(10.dp))
                 SetupChoice("English", selected = responseLanguage == "en", onClick = { responseLanguage = "en" })
                 Spacer(Modifier.height(12.dp))
-                Text("Язык ответов можно будет изменить в настройках.", color = Muted, fontSize = 13.sp)
+                Text(localized("Язык ответов можно будет изменить в настройках.","You can change the response language in Settings."), color = Muted, fontSize = 13.sp)
             }
         }
         Spacer(Modifier.height(30.dp))
@@ -288,7 +302,7 @@ private fun OnboardingScreen(
                     modifier = Modifier.weight(1f).height(50.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = SoftWhite)
-                ) { Text("Назад") }
+                ) { Text(localized("Назад","Back")) }
             }
             Button(
                 onClick = {
@@ -298,7 +312,7 @@ private fun OnboardingScreen(
                 modifier = Modifier.weight(1f).height(50.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Red)
-            ) { Text(if (step == 4) "Завершить" else "Продолжить") }
+            ) { Text(if (step == 4) localized("Завершить","Finish") else localized("Продолжить","Continue")) }
         }
     }
 }
@@ -344,23 +358,23 @@ private fun MainNavigation(
                 windowInsets = WindowInsets.navigationBars
             ) {
                 Column(modifier = Modifier.fillMaxSize().statusBarsPadding().padding(20.dp)) {
-                    DrawerEntry("＋  Новый чат", selected = currentPage == "chat" && messages.isEmpty()) {
+                    DrawerEntry(localized("＋  Новый чат","＋  New chat"), selected = currentPage == "chat" && messages.isEmpty()) {
                         onNewChat()
                         onPageChange("chat")
                         scope.launch { drawerState.close() }
                     }
                     Spacer(Modifier.height(22.dp))
-                    Text("ПРИЛОЖЕНИЕ", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                    Text(localized("ПРИЛОЖЕНИЕ","APP"), color = Muted, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(10.dp))
-                    DrawerEntry("Настройки", selected = currentPage == "settings") {
+                    DrawerEntry(localized("Настройки","Settings"), selected = currentPage == "settings") {
                         onPageChange("settings")
                         scope.launch { drawerState.close() }
                     }
                     Spacer(Modifier.height(24.dp))
-                    Text("ИСТОРИЯ ЧАТОВ", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                    Text(localized("ИСТОРИЯ ЧАТОВ","CHAT HISTORY"), color = Muted, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(10.dp))
                     if (sessions.isEmpty()) {
-                        Text("История пока пуста", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 14.dp, top = 8.dp))
+                        Text(localized("История пока пуста","No chat history yet"), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 14.dp, top = 8.dp))
                     } else {
                         sessions.forEach { session ->
                             DrawerEntry(session.title, selected = messages == session.messages) {
@@ -374,7 +388,7 @@ private fun MainNavigation(
                     Divider(color = Color.White.copy(alpha = 0.12f))
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        "Версия приложения 1.0.1-stable_release",
+                        localized("Версия приложения 1.0.4","Version 1.0.4"),
                         color = Color(0xFF777777),
                         fontSize = 12.sp,
                         modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp)
@@ -423,6 +437,29 @@ private fun ChatScreen(
     onSendMessage: (String) -> Unit
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val speechIntent = remember(UiLanguage) {
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (UiLanguage == "en") "en-US" else "ru-RU")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, localized("Говорите…", "Speak now…"))
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+    }
+    val speechLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!spoken.isNullOrBlank()) draft = listOf(draft.trim(), spoken.trim()).filter { it.isNotBlank() }.joinToString(" ")
+        }
+    }
+    val microphonePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted && speechIntent.resolveActivity(context.packageManager) != null) speechLauncher.launch(speechIntent)
+        else Toast.makeText(context, localized("Для голосового ввода нужен доступ к микрофону.", "Microphone access is needed for voice input."), Toast.LENGTH_SHORT).show()
+    }
     val greeting = greetingForCurrentTime()
     val messageListState = rememberLazyListState()
 
@@ -486,11 +523,11 @@ private fun ChatScreen(
                 Text(greeting, color = SoftWhite, fontSize = 27.sp, fontWeight = FontWeight.Medium, lineHeight = 34.sp)
                 Text(userName, color = Red, fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(14.dp))
-                Text("Чем займёмся сегодня?", color = Muted, fontSize = 15.sp)
+                Text(localized("Чем займёмся сегодня?","What shall we work on today?"), color = Muted, fontSize = 15.sp)
 
                 if (!chatState.modelReady) {
                     Spacer(Modifier.height(28.dp))
-                    Text("Подключаю VectorAI…", color = Muted, fontSize = 14.sp)
+                    Text(localized("Подключаю VectorAI…","Connecting to VectorAI…"), color = Muted, fontSize = 14.sp)
                     Spacer(Modifier.height(10.dp))
                     LinearProgressIndicator(
                         modifier = Modifier.fillMaxWidth(),
@@ -543,26 +580,27 @@ private fun ChatScreen(
 
         if (chatState.modelReady) {
             Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                Text("Запросы за час: ${chatState.requestsUsed}/50 · осталось ${chatState.requestsRemaining}", color = Muted, fontSize = 11.sp)
+                Text(if (UiLanguage == "en") "Requests this hour: ${chatState.requestsUsed}/50 · ${chatState.requestsRemaining} remaining" else "Запросы за час: ${chatState.requestsUsed}/50 · осталось ${chatState.requestsRemaining}", color = Muted, fontSize = 11.sp)
                 if (chatState.limitReached) {
-                    Text("Достигнут лимит запросов, попробуйте позже", color = Color(0xFFFF7777), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                    Text(localized("Достигнут лимит запросов, попробуйте позже","Request limit reached. Please try again later."), color = Color(0xFFFF7777), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }
 
         Row(
-            // Lift the composer slightly above the bottom system area.
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 28.dp),
-            verticalAlignment = Alignment.CenterVertically
+            // Compact composer: message field, microphone, then send.
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 28.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             OutlinedTextField(
                 value = draft,
                 onValueChange = { draft = it },
                 enabled = chatState.modelReady && !chatState.isBusy && !chatState.limitReached,
-                modifier = Modifier.weight(1f),
-                placeholder = { Text("Сообщение VectorAI...", color = Muted, fontSize = 14.sp) },
-                shape = RoundedCornerShape(18.dp),
-                maxLines = 4,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                placeholder = { Text(localized("Сообщение…", "Message…"), color = Muted, fontSize = 13.sp, maxLines = 1) },
+                shape = RoundedCornerShape(16.dp),
+                singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = {
                     if (draft.isNotBlank() && chatState.modelReady && !chatState.isBusy && !chatState.limitReached) {
@@ -572,20 +610,70 @@ private fun ChatScreen(
                 }),
                 colors = vectorFieldColors()
             )
-            Spacer(Modifier.width(8.dp))
             Box(
-                modifier = Modifier.size(50.dp).clip(CircleShape).background(Red)
-                    .clickable {
-                        if (draft.isNotBlank() && chatState.modelReady && !chatState.isBusy && !chatState.limitReached) {
-                            onSendMessage(draft.trim())
-                            draft = ""
+                modifier = Modifier.size(44.dp).clip(CircleShape)
+                    .background(Panel)
+                    .clickable(enabled = chatState.modelReady && !chatState.isBusy && !chatState.limitReached) {
+                        if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            if (speechIntent.resolveActivity(context.packageManager) != null) speechLauncher.launch(speechIntent)
+                            else Toast.makeText(context, localized("На устройстве нет службы распознавания речи.", "No speech recognition service is available."), Toast.LENGTH_SHORT).show()
+                        } else {
+                            microphonePermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
                         }
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Text("↑", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Medium)
+                MicrophoneGlyph()
+            }
+            Box(
+                modifier = Modifier.size(44.dp).clip(CircleShape).background(Red)
+                    .clickable(enabled = draft.isNotBlank() && chatState.modelReady && !chatState.isBusy && !chatState.limitReached) {
+                        onSendMessage(draft.trim())
+                        draft = ""
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("↑", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Medium)
             }
         }
+    }
+}
+
+@Composable
+private fun MicrophoneGlyph() {
+    Canvas(Modifier.size(22.dp)) {
+        val cx = size.width / 2f
+        val top = size.height * 0.12f
+        val bottom = size.height * 0.62f
+        drawRoundRect(
+            color = SoftWhite,
+            topLeft = androidx.compose.ui.geometry.Offset(cx - size.width * 0.13f, top),
+            size = androidx.compose.ui.geometry.Size(size.width * 0.26f, bottom - top),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * 0.14f)
+        )
+        drawArc(
+            color = SoftWhite,
+            startAngle = 0f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.22f, size.height * 0.27f),
+            size = androidx.compose.ui.geometry.Size(size.width * 0.56f, size.height * 0.54f),
+            style = Stroke(width = 1.8.dp.toPx())
+        )
+        drawLine(
+            color = SoftWhite,
+            start = androidx.compose.ui.geometry.Offset(cx, size.height * 0.80f),
+            end = androidx.compose.ui.geometry.Offset(cx, size.height * 0.94f),
+            strokeWidth = 1.8.dp.toPx(),
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+        drawLine(
+            color = SoftWhite,
+            start = androidx.compose.ui.geometry.Offset(size.width * 0.34f, size.height * 0.94f),
+            end = androidx.compose.ui.geometry.Offset(size.width * 0.66f, size.height * 0.94f),
+            strokeWidth = 1.8.dp.toPx(),
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
     }
 }
 
@@ -606,7 +694,7 @@ private fun CodeAwareMessage(text: String) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(language, color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
-                        Text("Копировать", color = SoftWhite, fontSize = 11.sp, modifier = Modifier.clickable { clipboard.setText(androidx.compose.ui.text.AnnotatedString(code)) }.padding(4.dp))
+                        Text(localized("Копировать","Copy"), color = SoftWhite, fontSize = 11.sp, modifier = Modifier.clickable { clipboard.setText(androidx.compose.ui.text.AnnotatedString(code)) }.padding(4.dp))
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(code, color = SoftWhite, fontSize = 12.sp, lineHeight = 17.sp)
@@ -652,7 +740,7 @@ private fun GenerationIndicator() {
             }
         }
         Spacer(Modifier.width(11.dp))
-        Text("Генерация ответа", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text(localized("Генерация ответа","Generating response"), color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -678,10 +766,10 @@ private fun SettingsScreen(
             .padding(horizontal = 18.dp, vertical = 22.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Настройки", color = SoftWhite, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-        Text("Персонализация VectorAI", color = Muted, fontSize = 13.sp)
+        Text(localized("Настройки","Settings"), color = SoftWhite, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+        Text(localized("Персонализация VectorAI","Personalize VectorAI"), color = Muted, fontSize = 13.sp)
 
-        SettingsSection("Профиль", "Как VectorAI будет к вам обращаться") {
+        SettingsSection(localized("Профиль","Profile"), localized("Как VectorAI будет к вам обращаться","How VectorAI will address you")) {
             OutlinedTextField(
                 value = name,
                 onValueChange = {
@@ -691,26 +779,26 @@ private fun SettingsScreen(
                 },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                placeholder = { Text("Ваше имя", color = Muted) },
+                placeholder = { Text(localized("Ваше имя","Your name"), color = Muted) },
                 colors = vectorFieldColors()
             )
         }
 
-        SettingsSection("Внешний вид", "Тема и цвет интерфейса") {
-            Text("Тема оформления", color = SoftWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        SettingsSection(localized("Внешний вид","Appearance"), localized("Тема и цвет интерфейса","Theme and interface colour")) {
+            Text(localized("Тема оформления","Theme"), color = SoftWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(6.dp))
-            SetupChoice("Тёмная", theme == "dark") {
+            SetupChoice(localized("Тёмная","Dark"), theme == "dark") {
                 theme = "dark"
                 prefs.edit().putString("theme", theme).apply()
                 applyPalette(theme, accent)
             }
-            SetupChoice("Светлая", theme == "light") {
+            SetupChoice(localized("Светлая","Light"), theme == "light") {
                 theme = "light"
                 prefs.edit().putString("theme", theme).apply()
                 applyPalette(theme, accent)
             }
             Spacer(Modifier.height(12.dp))
-            Text("Цвет акцента", color = SoftWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(localized("Цвет акцента","Accent colour"), color = SoftWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(6.dp))
             accentOptions.chunked(3).forEach { rowOptions ->
                 Row(
@@ -733,7 +821,7 @@ private fun SettingsScreen(
                         ) {
                             Box(Modifier.size(12.dp).clip(CircleShape).background(color))
                             Spacer(Modifier.width(6.dp))
-                            Text(label, color = SoftWhite, fontSize = 11.sp, maxLines = 1)
+                            Text(accentName(label), color = SoftWhite, fontSize = 11.sp, maxLines = 1)
                         }
                     }
                     repeat(3 - rowOptions.size) { Spacer(Modifier.weight(1f)) }
@@ -742,19 +830,21 @@ private fun SettingsScreen(
             }
         }
 
-        SettingsSection("Языки", "Язык интерфейса и язык ответов") {
-            Text("Язык приложения", color = SoftWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            SetupChoice("Русский", appLanguage == "ru") {
+        SettingsSection(localized("Языки","Languages"), localized("Язык интерфейса и язык ответов","Interface language and response language")) {
+            Text(localized("Язык приложения","App language"), color = SoftWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            SetupChoice(localized("Русский","Russian"), appLanguage == "ru") {
                 appLanguage = "ru"
+                UiLanguage = "ru"
                 prefs.edit().putString("app_language", appLanguage).apply()
             }
             SetupChoice("English", appLanguage == "en") {
                 appLanguage = "en"
+                UiLanguage = "en"
                 prefs.edit().putString("app_language", appLanguage).apply()
             }
             Spacer(Modifier.height(10.dp))
-            Text("Язык ответов Gemini", color = SoftWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            SetupChoice("Русский", responseLanguage == "ru") {
+            Text(localized("Язык ответов Gemini","Gemini response language"), color = SoftWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            SetupChoice(localized("Русский","Russian"), responseLanguage == "ru") {
                 responseLanguage = "ru"
                 prefs.edit().putString("response_language", responseLanguage).apply()
             }
@@ -764,14 +854,14 @@ private fun SettingsScreen(
             }
         }
 
-        SettingsSection("Эффекты", "Настройте оформление главного экрана") {
+        SettingsSection(localized("Эффекты","Effects"), localized("Настройте оформление главного экрана","Customize the home screen")) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Анимированный фон", color = SoftWhite, fontSize = 15.sp)
-                    Text("Плавающие геометрические элементы", color = Muted, fontSize = 12.sp)
+                    Text(localized("Анимированный фон","Animated background"), color = SoftWhite, fontSize = 15.sp)
+                    Text(localized("Плавающие геометрические элементы","Floating geometric elements"), color = Muted, fontSize = 12.sp)
                 }
                 androidx.compose.material3.Switch(
                     checked = backgroundEnabled,
@@ -784,21 +874,21 @@ private fun SettingsScreen(
             }
         }
 
-        SettingsSection("Локальные библиотеки", "Справочные материалы работают без отдельной загрузки") {
-            Text("Математика · программирование · природа · биология · физика · химия · география · страны и столицы · история · астрономия", color = SoftWhite, fontSize = 13.sp, lineHeight = 19.sp)
+        SettingsSection(localized("Локальные библиотеки","Offline libraries"), localized("Справочные материалы работают без отдельной загрузки","Reference materials are available without a separate download")) {
+            Text(localized("Математика · программирование · природа · биология · физика · химия · география · страны и столицы · история · астрономия","Math · programming · nature · biology · physics · chemistry · geography · countries and capitals · history · astronomy"), color = SoftWhite, fontSize = 13.sp, lineHeight = 19.sp)
             Spacer(Modifier.height(8.dp))
-            Text("Библиотеки дополняют ответы Gemini, но не заменяют интернет и не являются отдельной нейросетью.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+            Text(localized("Библиотеки дополняют ответы Gemini, но не заменяют интернет и не являются отдельной нейросетью.","The libraries supplement Gemini answers; they do not replace the internet or act as a separate AI model."), color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
         }
 
-        SettingsSection("Лимит запросов", "50 запросов в каждом часовом интервале") {
-            Text("Счётчик обновляется автоматически в начале следующего часа.", color = Muted, fontSize = 13.sp)
+        SettingsSection(localized("Лимит запросов","Request limit"), localized("50 запросов в каждом часовом интервале","50 requests per hourly window")) {
+            Text(localized("Счётчик обновляется автоматически в начале следующего часа.","The counter resets automatically at the start of the next hour."), color = Muted, fontSize = 13.sp)
         }
 
-        SettingsSection("О приложении") {
+        SettingsSection(localized("О приложении","About")) {
             Text("VectorAI", color = SoftWhite, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
-            Text("Версия 1.0.1-stable_release", color = Muted, fontSize = 13.sp)
-            Text("Gemini Cloud · офлайн-библиотеки · история чатов · режим @deep", color = Muted, fontSize = 12.sp)
+            Text(localized("Версия 1.0.3","Version 1.0.4"), color = Muted, fontSize = 13.sp)
+            Text(localized("Gemini Cloud · офлайн-библиотеки · история чатов · режим @deep","Gemini Cloud · offline libraries · chat history · @deep mode"), color = Muted, fontSize = 12.sp)
         }
         Spacer(Modifier.height(10.dp))
     }
@@ -892,10 +982,5 @@ private fun vectorFieldColors() = OutlinedTextFieldDefaults.colors(
 
 private fun greetingForCurrentTime(): String {
     val hour = LocalTime.now().hour
-    return when (hour) {
-        in 5..11 -> "Доброе утро"
-        in 12..17 -> "Добрый день"
-        in 18..22 -> "Добрый вечер"
-        else -> "Доброй ночи"
-    }
+    return if (UiLanguage == "en") when (hour) { in 5..11 -> "Good morning"; in 12..17 -> "Good afternoon"; in 18..22 -> "Good evening"; else -> "Good night" } else when (hour) { in 5..11 -> "Доброе утро"; in 12..17 -> "Добрый день"; in 18..22 -> "Добрый вечер"; else -> "Доброй ночи" }
 }
