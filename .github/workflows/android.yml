@@ -3,8 +3,6 @@ name: Build VectorAI APK
 on:
   push:
     branches: [ main, gemini-cloud-integration ]
-  pull_request:
-    branches: [ main ]
   workflow_dispatch:
 
 concurrency:
