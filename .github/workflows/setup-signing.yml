@@ -1,0 +1,56 @@
+name: Initialize VectorAI release signing
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  create-signing-key:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout selected branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Generate and encrypt the permanent signing key
+        env:
+          KEYSTORE_ENCRYPTION_PASSWORD: ${{ secrets.KEYSTORE_ENCRYPTION_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${KEYSTORE_ENCRYPTION_PASSWORD:-}" ]]; then
+            echo "Missing KEYSTORE_ENCRYPTION_PASSWORD repository secret."
+            exit 1
+          fi
+          if [[ -f signing/vectorai-release.p12.enc ]]; then
+            echo "An encrypted release key already exists. Refusing to replace it."
+            exit 1
+          fi
+          mkdir -p signing
+          keytool -genkeypair -v \
+            -keystore signing/vectorai-release.p12 \
+            -storetype PKCS12 \
+            -storepass "$KEYSTORE_ENCRYPTION_PASSWORD" \
+            -keypass "$KEYSTORE_ENCRYPTION_PASSWORD" \
+            -alias vectorai \
+            -keyalg RSA -keysize 3072 -validity 10000 \
+            -dname "CN=VectorAI, O=VectorAI, C=US"
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 600000 \
+            -in signing/vectorai-release.p12 \
+            -out signing/vectorai-release.p12.enc \
+            -pass env:KEYSTORE_ENCRYPTION_PASSWORD
+          rm -f signing/vectorai-release.p12
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add signing/vectorai-release.p12.enc
+          git commit -m "Add encrypted VectorAI release signing key"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
