@@ -42,9 +42,9 @@ internal object LocalKnowledgeBase {
             .take(3)
 
         if (ranked.isEmpty()) return ""
-        val result = StringBuilder("ЛОКАЛЬНАЯ СПРАВОЧНАЯ БИБЛИОТЕКА VECTORAI. Используй только релевантные сведения; если контекста недостаточно или он может быть устаревшим, прямо сообщи об этом.\\n")
+        val result = StringBuilder("ЛОКАЛЬНАЯ СПРАВОЧНАЯ БИБЛИОТЕКА VECTORAI. Используй только релевантные сведения; если контекста недостаточно или он может быть устаревшим, прямо сообщи об этом.\n")
         for ((entry, _) in ranked) {
-            val block = "\\n[${entry.category}]\\n${entry.content}\\n"
+            val block = "\n[${entry.category}]\n${entry.content}\n"
             if (result.length + block.length > MAX_CONTEXT_CHARS) break
             result.append(block)
         }
