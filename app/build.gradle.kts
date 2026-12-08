@@ -16,6 +16,23 @@ android {
         versionName = "1.0.0f-stable_release"
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file("release-key.p12")
+            storePassword = System.getenv("KEYSTORE_ENCRYPTION_PASSWORD") ?: ""
+            keyAlias = "vectorai"
+            keyPassword = System.getenv("KEYSTORE_ENCRYPTION_PASSWORD") ?: ""
+            storeType = "pkcs12"
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
+    }
+
     buildFeatures {
         compose = true
     }
