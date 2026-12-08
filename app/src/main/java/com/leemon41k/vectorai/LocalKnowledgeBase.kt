@@ -1,45 +1,87 @@
 package com.leemon41k.vectorai
 
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
 /**
- * Компактная офлайн-база проверенных базовых сведений.
- * Она дополняет модель контекстом, но не заменяет полноценную энциклопедию.
+ * Offline reference library bundled in app/src/main/assets/knowledge.
+ * Matching entries are passed to Gemini as supporting context; they do not
+ * replace the cloud model and are not presented as guaranteed answers.
  */
 internal object LocalKnowledgeBase {
-    private data class Entry(val keywords: Set<String>, val text: String)
+    private const val ASSET_PATH = "knowledge/knowledge_ru.json"
+    private const val MAX_CONTEXT_CHARS = 7_000
 
-    private val entries = listOf(
-        Entry(setOf("vectorai", "вектор", "нейросеть", "модель", "кто", "создана", "назначение"), """
-            VectorAI — ИИ-помощник для Android, использующий облачную модель Gemini через защищённый серверный шлюз. Его задача — отвечать на вопросы, помогать с обучением и повседневными задачами, а в отдельном режиме Vector Studio создавать двумерную векторную графику SVG. Локальная база знаний VectorAI дополняет запросы справочными сведениями и сама по себе не является языковой моделью. Для общения с Gemini требуется подключение к интернету. VectorAI — название приложения, а не отдельная самостоятельно обученная базовая модель.
-        """.trimIndent()),
-        Entry(setOf("математика", "арифметика", "процент", "дробь", "уравнение", "геометрия", "умножение", "посчитай", "вычисли", "реши", "площадь", "периметр", "сколько"), """
-            Математика: сложение объединяет количества; вычитание находит разность; умножение — повторное сложение равных групп; деление распределяет количество на равные части. Процент — одна сотая: p% = p/100. Чтобы найти p процентов от числа x, вычисляют x × p / 100. Периметр прямоугольника P = 2(a+b), площадь S = a×b. Площадь треугольника S = (основание × высота)/2. Сумма углов треугольника на евклидовой плоскости равна 180°.
-        """.trimIndent()),
-        Entry(setOf("история", "древний", "средневековье", "рим", "египет", "война", "революция"), """
-            История изучает прошлое человеческих обществ по письменным, археологическим и другим источникам. Древний Египет развивался вдоль Нила; Древний Рим возник на Апеннинском полуострове и позднее стал крупной средиземноморской державой. Средневековьем в европейской периодизации обычно называют эпоху между античностью и ранним Новым временем; её границы условны и различаются в разных регионах. Исторические даты и трактовки следует указывать с контекстом и не смешивать разные календарные системы.
-        """.trimIndent()),
-        Entry(setOf("география", "столица", "страна", "материк", "океан", "река", "гора", "континент"), """
-            География изучает Землю, природные процессы, население и хозяйство. На Земле обычно выделяют шесть материков: Евразию, Африку, Северную Америку, Южную Америку, Австралию и Антарктиду. Пять океанов: Тихий, Атлантический, Индийский, Южный и Северный Ледовитый. Столица США — Вашингтон; Франции — Париж; Германии — Берлин; Италии — Рим; Японии — Токио; Китая — Пекин; России — Москва. Границы, административный статус и столицы могут меняться, поэтому актуальные политико-географические сведения требуют проверки.
-        """.trimIndent()),
-        Entry(setOf("планета", "земля", "солнце", "луна", "солнечная", "система"), """
-            Земля — третья планета от Солнца. Она совершает оборот вокруг Солнца примерно за 365,24 суток, а вокруг собственной оси — примерно за 24 часа. Луна — естественный спутник Земли. Смена времён года связана с наклоном земной оси и обращением Земли вокруг Солнца.
-        """.trimIndent())
+    private data class Entry(
+        val category: String,
+        val keywords: List<String>,
+        val content: String
     )
 
-    fun findRelevant(question: String): String {
-        val words = question.lowercase()
-            .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
-            .split(Regex("\\s+"))
-            .filter { it.length >= 3 }
-            .toSet()
+    @Volatile
+    private var cachedEntries: List<Entry>? = null
+
+    fun findRelevant(context: Context, question: String): String {
+        val normalized = normalize(question)
+        val words = normalized.split(Regex("\\s+")).filter { it.length >= 3 }.toSet()
         if (words.isEmpty()) return ""
-        return entries.map { entry ->
-            val score = entry.keywords.count { keyword ->
-                words.any { word -> word == keyword || word.startsWith(keyword) || keyword.startsWith(word) }
+
+        val entries = loadEntries(context.applicationContext)
+        val ranked = entries.map { entry ->
+            val score = entry.keywords.sumOf { keyword ->
+                when {
+                    normalized.contains(keyword) -> 4
+                    words.any { word -> word == keyword || word.startsWith(keyword) || keyword.startsWith(word) } -> 2
+                    else -> 0
+                }
             }
             entry to score
         }.filter { it.second > 0 }
             .sortedByDescending { it.second }
-            .take(2)
-            .joinToString("\n\n") { it.first.text }
+            .take(3)
+
+        if (ranked.isEmpty()) return ""
+        val result = StringBuilder("ЛОКАЛЬНАЯ СПРАВОЧНАЯ БИБЛИОТЕКА VECTORAI. Используй только релевантные сведения; если контекста недостаточно или он может быть устаревшим, прямо сообщи об этом.\n")
+        for ((entry, _) in ranked) {
+            val block = "\n[${entry.category}]\n${entry.content}\n"
+            if (result.length + block.length > MAX_CONTEXT_CHARS) break
+            result.append(block)
+        }
+        return result.toString().takeIf { it.isNotBlank() } ?: ""
     }
+
+    private fun loadEntries(context: Context): List<Entry> {
+        cachedEntries?.let { return it }
+        return synchronized(this) {
+            cachedEntries?.let { return@synchronized it }
+            val loaded = try {
+                val root = JSONObject(
+                    context.assets.open(ASSET_PATH).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                )
+                val array = root.optJSONArray("entries") ?: JSONArray()
+                (0 until array.length()).mapNotNull { index ->
+                    val item = array.optJSONObject(index) ?: return@mapNotNull null
+                    val keywordsArray = item.optJSONArray("keywords") ?: JSONArray()
+                    val keywords = (0 until keywordsArray.length())
+                        .mapNotNull { keywordsArray.optString(it).takeIf(String::isNotBlank) }
+                        .map(::normalize)
+                    val content = item.optString("content").trim()
+                    if (content.isBlank() || keywords.isEmpty()) null
+                    else Entry(item.optString("category", "Справка"), keywords, content)
+                }
+            } catch (_: Exception) {
+                emptyList()
+            }
+            cachedEntries = loaded
+            loaded
+        }
+    }
+
+    private fun normalize(value: String): String =
+        value.lowercase()
+            .replace('ё', 'е')
+            .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
 }

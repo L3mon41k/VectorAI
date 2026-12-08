@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">VectorAI</title>
+  <desc id="desc">VectorAI Android AI assistant logo on a dark background with a red geometric three-ray mark.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#111214"/><stop offset="1" stop-color="#050506"/></linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff626b"/><stop offset="1" stop-color="#d7192d"/></linearGradient>
+    <filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="9" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="1200" height="360" rx="34" fill="url(#bg)"/>
+  <circle cx="185" cy="180" r="104" fill="#17181b" stroke="#34363b" stroke-width="2"/>
+  <g stroke="url(#red)" stroke-width="12" stroke-linecap="round" filter="url(#glow)"><path d="M185 180 L185 91"/><path d="M185 180 L108 224"/><path d="M185 180 L262 224"/></g>
+  <circle cx="185" cy="180" r="10" fill="#f5f5f5"/>
+  <text x="340" y="174" fill="#f5f5f5" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="94" font-weight="700" letter-spacing="-3">VectorAI</text>
+  <text x="347" y="229" fill="#a3a4aa" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="25" letter-spacing="5">ANDROID AI ASSISTANT</text>
+  <rect x="347" y="262" width="112" height="5" rx="2.5" fill="#e52b3c"/>
+</svg>
