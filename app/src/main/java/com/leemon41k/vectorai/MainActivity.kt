@@ -491,7 +491,7 @@ private fun ChatScreen(
                             if (!message.isUser && message.text.isBlank() && chatState.isBusy) {
                                 GenerationIndicator()
                             } else {
-                                Text(message.text, color = SoftWhite, fontSize = 14.sp, lineHeight = 20.sp)
+                                CodeAwareMessage(message.text)
                             }
                         }
                     }
@@ -546,6 +546,32 @@ private fun ChatScreen(
     }
 }
 
+@Composable
+private fun CodeAwareMessage(text: String) {
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val chunks = text.split("```")
+    if (chunks.size < 3) { Text(text, color = SoftWhite, fontSize = 14.sp, lineHeight = 20.sp); return }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        chunks.forEachIndexed { index, chunk ->
+            if (index % 2 == 0) {
+                if (chunk.isNotBlank()) Text(chunk, color = SoftWhite, fontSize = 14.sp, lineHeight = 20.sp)
+            } else {
+                val lines = chunk.trim().split("\n", limit = 2)
+                val language = lines.firstOrNull().orEmpty().ifBlank { "CODE" }.uppercase()
+                val code = if (lines.size > 1) lines[1].trimEnd() else chunk.trim()
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.35f)).padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(language, color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        Text("Копировать", color = SoftWhite, fontSize = 11.sp, modifier = Modifier.clickable { clipboard.setText(androidx.compose.ui.text.AnnotatedString(code)) }.padding(4.dp))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(code, color = SoftWhite, fontSize = 12.sp, lineHeight = 17.sp)
+                }
+            }
+        }
+    }
+}
 @Composable
 private fun GenerationIndicator() {
     val rotations = remember { List(3) { Animatable(0f) } }
