@@ -5,15 +5,20 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Offline reference library bundled in app/src/main/assets/knowledge.
- * Matching entries are passed to Gemini as supporting context; they do not
- * replace the cloud model and are not presented as guaranteed answers.
+ * Bundled bilingual offline reference libraries.
+ * Matching excerpts are supplied to Gemini as supporting context; they do not
+ * replace the cloud model or guarantee that a fact is current.
  */
 internal object LocalKnowledgeBase {
-    private const val ASSET_PATH = "knowledge/knowledge_ru.json"
-    private const val MAX_CONTEXT_CHARS = 7_000
+    private val ASSET_PATHS = listOf(
+        "knowledge/knowledge_ru.json",
+        "knowledge/knowledge_ru_extra.json",
+        "knowledge/knowledge_en.json"
+    )
+    private const val MAX_CONTEXT_CHARS = 9_000
 
     private data class Entry(
+        val language: String,
         val category: String,
         val keywords: List<String>,
         val content: String
@@ -27,8 +32,8 @@ internal object LocalKnowledgeBase {
         val words = normalized.split(Regex("\\s+")).filter { it.length >= 3 }.toSet()
         if (words.isEmpty()) return ""
 
-        val entries = loadEntries(context.applicationContext)
-        val ranked = entries.map { entry ->
+        val preferredLanguage = detectLanguage(question)
+        val ranked = loadEntries(context.applicationContext).map { entry ->
             val score = entry.keywords.sumOf { keyword ->
                 when {
                     normalized.contains(keyword) -> 4
@@ -36,13 +41,22 @@ internal object LocalKnowledgeBase {
                     else -> 0
                 }
             }
-            entry to score
-        }.filter { it.second > 0 }
+            val languageBonus = if (entry.language == preferredLanguage) 3 else 0
+            entry to (score + languageBonus)
+        }.filter { it.second > 3 }
             .sortedByDescending { it.second }
-            .take(3)
+            .take(4)
 
         if (ranked.isEmpty()) return ""
-        val result = StringBuilder("ЛОКАЛЬНАЯ СПРАВОЧНАЯ БИБЛИОТЕКА VECTORAI. Используй только релевантные сведения; если контекста недостаточно или он может быть устаревшим, прямо сообщи об этом.\n")
+        val languageHint = if (preferredLanguage == "en") {
+            "The user's question is in English. Prefer English excerpts and answer in English unless asked otherwise."
+        } else {
+            "Вопрос пользователя на русском. Предпочитай русскоязычные фрагменты и отвечай по-русски, если не попросили иначе."
+        }
+        val result = StringBuilder(
+            "VECTORAI OFFLINE REFERENCE LIBRARIES. $languageHint " +
+                "Use excerpts as supporting reference only. If information may be outdated or is insufficient, say so.\n"
+        )
         for ((entry, _) in ranked) {
             val block = "\n[${entry.category}]\n${entry.content}\n"
             if (result.length + block.length > MAX_CONTEXT_CHARS) break
@@ -55,27 +69,36 @@ internal object LocalKnowledgeBase {
         cachedEntries?.let { return it }
         return synchronized(this) {
             cachedEntries?.let { return@synchronized it }
-            val loaded = try {
-                val root = JSONObject(
-                    context.assets.open(ASSET_PATH).bufferedReader(Charsets.UTF_8).use { it.readText() }
-                )
-                val array = root.optJSONArray("entries") ?: JSONArray()
-                (0 until array.length()).mapNotNull { index ->
-                    val item = array.optJSONObject(index) ?: return@mapNotNull null
-                    val keywordsArray = item.optJSONArray("keywords") ?: JSONArray()
-                    val keywords = (0 until keywordsArray.length())
-                        .mapNotNull { keywordsArray.optString(it).takeIf(String::isNotBlank) }
-                        .map(::normalize)
-                    val content = item.optString("content").trim()
-                    if (content.isBlank() || keywords.isEmpty()) null
-                    else Entry(item.optString("category", "Справка"), keywords, content)
+            val loaded = ASSET_PATHS.flatMap { path ->
+                try {
+                    val root = JSONObject(
+                        context.assets.open(path).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    )
+                    val language = root.optString("language", "ru")
+                    val array = root.optJSONArray("entries") ?: JSONArray()
+                    (0 until array.length()).mapNotNull { index ->
+                        val item = array.optJSONObject(index) ?: return@mapNotNull null
+                        val keywordsArray = item.optJSONArray("keywords") ?: JSONArray()
+                        val keywords = (0 until keywordsArray.length())
+                            .mapNotNull { keywordsArray.optString(it).takeIf(String::isNotBlank) }
+                            .map(::normalize)
+                        val content = item.optString("content").trim()
+                        if (content.isBlank() || keywords.isEmpty()) null
+                        else Entry(language, item.optString("category", "Reference"), keywords, content)
+                    }
+                } catch (_: Exception) {
+                    emptyList()
                 }
-            } catch (_: Exception) {
-                emptyList()
             }
             cachedEntries = loaded
             loaded
         }
+    }
+
+    private fun detectLanguage(value: String): String {
+        val cyrillic = value.count { it in '\u0400'..'\u04FF' }
+        val latin = value.count { it in 'A'..'Z' || it in 'a'..'z' }
+        return if (latin > cyrillic) "en" else "ru"
     }
 
     private fun normalize(value: String): String =
