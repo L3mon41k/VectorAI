@@ -56,9 +56,13 @@ jobs:
             echo "artifact_name=VectorAI-1.0.1-stable_release-debug" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Rename APK to VectorAI.apk
+        shell: bash
+        run: cp "${{ steps.build.outputs.apk_path }}" "$(dirname "${{ steps.build.outputs.apk_path }}")/VectorAI.apk"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.build.outputs.artifact_name }}
-          path: ${{ steps.build.outputs.apk_path }}
+          name: VectorAI
+          path: app/build/outputs/apk/**/VectorAI.apk
           if-no-files-found: error
